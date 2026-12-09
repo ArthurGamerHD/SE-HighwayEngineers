@@ -151,16 +151,85 @@ namespace HighwayEngineer.Client.Gui.Styling
             return black || white;
         }
 
+        // WCAG 2 minimums: 3:1 for UI parts and large text (icons, borders, headings), 4.5:1 for body text.
+        public const double MinimumUiContrast = 3d;
+        public const double MinimumTextContrast = 4.5d;
+        static readonly Color DarkText = new Color(8, 10, 12);
+        // The surfaces the accent is drawn on as a foreground (icons, selection borders, headings, sliders).
+        static readonly Color[] AccentBackgrounds = { Surface, SurfaceLow, SurfaceHigh, SurfaceHighest };
+        static readonly Color[] LightText = { Color.White };
+
+        // As the Minimap: any faction color stays readable. A dark faction (or the default purple) must not hide a
+        // checked toggle's icon on the dark pills and surfaces, and a pale one must not hide white text on its own
+        // fills. The hue is kept; only lightness moves.
         static void SetAccent(Color accent)
         {
-            _accent = new Color(accent.R, accent.G, accent.B);
-            _accentContainer = new Color(accent.R, accent.G, accent.B, 248);
+            Color source = new Color(accent.R, accent.G, accent.B);
+            // Foreground on the surfaces, and a fill under on-accent text.
+            _accent = EnsureContrast(source, AccentBackgrounds, MinimumUiContrast);
+            _onAccent = BestTextOn(_accent);
+            // A fill under the surfaces' own (white) text: menus, the key selector, combo items.
+            Color container = EnsureContrast(source, LightText, MinimumTextContrast);
+            _accentContainer = new Color(container.R, container.G, container.B, 248);
+            _accentHover = Mix(_accent, _onAccent, 0.20f, 250);
+            _secondaryContainer = Mix(container, Color.White, 0.08f, 250);
+        }
 
-            bool dark = RelativeLuminance(accent) < 0.48f;
-            Color contrast = dark ? Color.White : new Color(8, 10, 12);
-            _onAccent = contrast;
-            _accentHover = Mix(accent, contrast, 0.20f, 250);
-            _secondaryContainer = Mix(accent, contrast, 0.12f, 250);
+        /// <summary>White or near-black, whichever is more readable on <paramref name="background"/>.</summary>
+        public static Color BestTextOn(Color background)
+        {
+            return ContrastRatio(Color.White, background) >= ContrastRatio(DarkText, background)
+                ? Color.White
+                : DarkText;
+        }
+
+        /// <summary>
+        /// <paramref name="color"/>, lightened or darkened toward white or black (keeping its hue) until it reaches
+        /// <paramref name="minimum"/> contrast with every one of <paramref name="backgrounds"/>.
+        /// </summary>
+        public static Color EnsureContrast(Color color, Color[] backgrounds, double minimum)
+        {
+            if (MinimumContrast(color, backgrounds) >= minimum)
+                return color;
+            // Toward whichever end the backgrounds leave the most room at.
+            Color end = MinimumContrast(Color.White, backgrounds) >= MinimumContrast(Color.Black, backgrounds)
+                ? Color.White
+                : Color.Black;
+            for (int step = 1; step <= 40; step++)
+            {
+                Color candidate = Mix(color, end, step / 40f, color.A);
+                if (MinimumContrast(candidate, backgrounds) >= minimum)
+                    return candidate;
+            }
+            return new Color(end.R, end.G, end.B, color.A);
+        }
+
+        static double MinimumContrast(Color color, Color[] backgrounds)
+        {
+            double minimum = double.MaxValue;
+            for (int i = 0; i < backgrounds.Length; i++)
+                minimum = Math.Min(minimum, ContrastRatio(color, backgrounds[i]));
+            return minimum;
+        }
+
+        /// <summary>WCAG 2 contrast ratio, 1 (none) to 21 (black on white). Alpha is ignored: the surfaces are near opaque.</summary>
+        public static double ContrastRatio(Color a, Color b)
+        {
+            double la = Luminance(a);
+            double lb = Luminance(b);
+            return (Math.Max(la, lb) + 0.05d) / (Math.Min(la, lb) + 0.05d);
+        }
+
+        // WCAG 2 relative luminance, from linearized sRGB.
+        static double Luminance(Color color)
+        {
+            return 0.2126d * Linear(color.R) + 0.7152d * Linear(color.G) + 0.0722d * Linear(color.B);
+        }
+
+        static double Linear(byte channel)
+        {
+            double c = channel / 255d;
+            return c <= 0.03928d ? c / 12.92d : Math.Pow((c + 0.055d) / 1.055d, 2.4d);
         }
 
         static Color Mix(Color from, Color to, float amount, byte alpha)

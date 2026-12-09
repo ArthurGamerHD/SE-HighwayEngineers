@@ -16,14 +16,6 @@
   <Style Selector="ToggleButton.circular.bulldoze:checked">
     <Setter Property="Background" Value="#e0a030" />
   </Style>
-  <!-- Road visibility: road-cyan fill while roads are shown (the default). -->
-  <Style Selector="ToggleButton.circular.roads:checked">
-    <Setter Property="Background" Value="#55cdeb" />
-  </Style>
-  <!-- GPS markers: a waypoint-green fill while the player's GPS points are shown. -->
-  <Style Selector="ToggleButton.circular.gps:checked">
-    <Setter Property="Background" Value="#6fd38c" />
-  </Style>
 
   <Style Selector="Button.close-button">
     <Setter Property="HorizontalContentAlignment" Value="Stretch" />

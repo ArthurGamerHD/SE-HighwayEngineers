@@ -9,6 +9,7 @@ using Acrux.Core;
 using Acrux.Layout;
 using Acrux.Styling;
 using HighwayEngineer.Client.Apps.AutoRoute;
+using HighwayEngineer.Client.Apps.Work;
 using HighwayEngineer.Client.Apps.BridgeSettings;
 using HighwayEngineer.Client.Apps.PushRoad;
 using HighwayEngineer.Client.Apps.Repair;
@@ -32,14 +33,18 @@ namespace HighwayEngineer.Client.Apps.RoadPlanner
         const float ICON_MARGIN_PIXELS = 12f;
         const float ICON_GAP_PIXELS = 8f;
         const float ICON_SIZE_PIXELS = 44f;
-        const float TOP_ROWS = 6f;
+        const float TOP_ROWS = 7f;
         const float BOTTOM_ROWS = 3f;
 
         readonly IRoadPlannerHost _host;
         readonly CaptionButton _captionCloseButton;
         readonly RoadSettingsPanel _roadSettings;
         readonly BridgeSettingsPanel _bridgeSettings;
-        readonly Popup _settingsFlyout;
+        readonly Flyout _settingsFlyout;
+        // Holds the road and bridge settings: on a small screen (a 512 px LCD) they are taller than the planner.
+        readonly ScrollViewer _settingsScroller;
+        readonly WorkListPanel _workList;
+        readonly Flyout _workFlyout;
         readonly MapContextMenu _signalContextMenu;
         readonly MessageBox _messageBox;
         readonly PushRoadDialogViewModel _pushDialog = new PushRoadDialogViewModel();
@@ -136,15 +141,40 @@ namespace HighwayEngineer.Client.Apps.RoadPlanner
             var settingsPanels = new StackPanel { Spacing = 6f };
             settingsPanels.Add(_roadSettings);
             settingsPanels.Add(_bridgeSettings);
-            _settingsFlyout = new Popup
+            _settingsScroller = new ScrollViewer
             {
                 Child = settingsPanels,
+                Margin = new Vector4(4f, 0f, 0f, 0f),
+                VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
+                HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled
+            };
+            // Sized by the panels, up to the height below the button (ApplyLayout); the panels' own boxes are the
+            // surface (the "road-planner" presenter is clear).
+            _settingsFlyout = new Flyout
+            {
+                Content = _settingsScroller,
+                FlyoutPresenterClasses = "road-planner",
                 Placement = PlacementMode.LeftEdgeAlignedTop,
-                IsLightDismissEnabled = true,
                 HorizontalOffset = -8f
             };
             _settingsButton.Flyout = _settingsFlyout;
             _settingsButton.SelectedProvider = () => _settingsButton.Flyout != null && _settingsButton.Flyout.IsOpen;
+
+            _workList = new WorkListPanel(viewModel.WorkList);
+            // Popup content is not under the planner's root: without its own style sheet the rows' converters
+            // ({StaticResource iconMask}) do not resolve and their icons draw as plain squares.
+            MinimapStyles.Attach(_workList);
+            _workFlyout = new Flyout
+            {
+                Content = _workList,
+                FlyoutPresenterClasses = "road-planner",
+                Placement = PlacementMode.RightEdgeAlignedTop,
+                HorizontalOffset = 8f
+            };
+            _workFlyout.Opened = viewModel.OpenWorkList;
+            _workFlyout.Closed = viewModel.WorkList.Close;
+            _workButton.Flyout = _workFlyout;
+            _workButton.SelectedProvider = () => _workButton.Flyout != null && _workButton.Flyout.IsOpen;
 
             _confirmRoadGlyph.ColorProvider = () => MinimapTheme.UsesLightTextShade(_roadActionAccent)
                 ? Color.White
@@ -154,11 +184,11 @@ namespace HighwayEngineer.Client.Apps.RoadPlanner
             _pushRoadButton.Clicked = ConfirmRoadAction;
             _cancelRoadButton.Clicked = DiscardRoadAction;
 
-            _autoRoadButton.Flyout = new Popup
+            _autoRoadButton.Flyout = new Flyout
             {
-                Child = new AutoRoutePanel(viewModel.AutoRoutePanel),
+                Content = new AutoRoutePanel(viewModel.AutoRoutePanel),
+                FlyoutPresenterClasses = "road-planner",
                 Placement = PlacementMode.LeftEdgeAlignedTop,
-                IsLightDismissEnabled = true,
                 HorizontalOffset = -8f
             };
             _autoRoadButton.Flyout.Opened = () => ViewModel.BeginAutoRoute();
@@ -230,10 +260,9 @@ namespace HighwayEngineer.Client.Apps.RoadPlanner
             float footerHeight = _host.IsFullScreen ? 16f * scale : 0f;
             _mainHeight = Math.Max(1f, bounds.Height - footerHeight);
 
-            // Top right: close, settings, then the pill of toggles (roads, GPS, auto-bridge, follow): six rows, two gaps.
+            // Top right: close, settings, then the pill of toggles (2D/3D, roads, GPS, auto-bridge, follow): seven rows,
+            // two gaps.
             float topControlsHeight = iconSize * TOP_ROWS + _gap * 2f + _edge;
-            // Nine rows of 32 (scaled); the bridge and auto-road panels have four of the same.
-            float roadSettingsHeight = 288f * scale;
             // Bottom right: the pill of road tools (bulldoze, repair), then north lock: three rows, one gap.
             float bottomControlsHeight = iconSize * BOTTOM_ROWS + _gap + _edge;
             topControlsHeight = Math.Min(topControlsHeight, _mainHeight * 0.4f);
@@ -251,6 +280,12 @@ namespace HighwayEngineer.Client.Apps.RoadPlanner
 
             _title.Height = selectorHeight;
             _titlePanel.Margin = new Vector4(_edge, _edge, 0f, 0f);
+            // The popups open level with their button's top: below the close button (settings) or the title (work list).
+            _settingsScroller.MaxHeight = Math.Max(iconSize, _mainHeight - (_edge + iconSize + _gap) - _edge);
+            ViewModel.WorkList.MaxListHeight = Math.Max(iconSize, _mainHeight - (_edge + selectorHeight + _gap) - _edge - 40f * scale);
+            _workButton.Width = _workButton.Height = iconSize;
+            _workButton.Margin = new Vector4(0f, _gap, 0f, 0f);
+            SizeIcon(_workButton, iconSize);
             ConfigureButtonStack(_topRightControls, iconSize, _gap, _edge, true);
             ConfigureButtonStack(_bottomLeftControls, iconSize, _gap, _edge, false);
             ConfigureButtonStack(_bottomRightControls, iconSize, _gap, _edge, true);
@@ -259,14 +294,8 @@ namespace HighwayEngineer.Client.Apps.RoadPlanner
             _layerControls.Spacing = 0f;
             _waterButton.Width = _waterButton.Height = iconSize;
             SizeIcon(_waterButton, iconSize);
-            _roadSettings.ApplyScale(Math.Max(1f, Math.Min(330f * scale, sideWidth - _edge * 2f)),
-                roadSettingsHeight, scale);
-            _bridgeSettings.ApplyScale(Math.Max(1f, Math.Min(330f * scale, sideWidth - _edge * 2f)),
-                roadSettingsHeight * 4f / 9f, scale);
             _pushDialog.ApplyScale(Math.Max(1f, Math.Min(560f * scale, bounds.Width - _edge * 4f)), scale);
             _repairDialogView.ApplyScale(Math.Max(1f, Math.Min(420f * scale, bounds.Width - _edge * 4f)), scale);
-            ViewModel.AutoRoutePanel.ApplyScale(Math.Max(1f, Math.Min(330f * scale, sideWidth - _edge * 2f)),
-                roadSettingsHeight * 4f / 9f, scale);
             ViewModel.SetLayerButtonSize(iconSize, _gap);
         }
 
@@ -374,10 +403,20 @@ namespace HighwayEngineer.Client.Apps.RoadPlanner
             _shutDown = true;
             _settingsButton.Flyout = null;
             _settingsFlyout.Close();
-            _settingsFlyout.Child = null;
+            _settingsFlyout.Content = null;
+            _settingsScroller.Child = null;
+            _settingsScroller.Dispose();
             _roadSettings.Dispose();
             _bridgeSettings.Dispose();
             _settingsFlyout.Dispose();
+            _workButton.Flyout = null;
+            _workFlyout.Opened = null;
+            _workFlyout.Closed = null;
+            _workFlyout.Close();
+            _workFlyout.Content = null;
+            MinimapStyles.Detach(_workList);
+            _workList.Dispose();
+            _workFlyout.Dispose();
             ViewModel.MessageBoxRequested = null;
             ViewModel.Dispose();
         }

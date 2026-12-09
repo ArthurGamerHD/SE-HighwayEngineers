@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Threading;
 using HighwayEngineer.Common.Helpers;
 using HighwayEngineer.Common.Roads;
 using HighwayEngineer.Common.Structures;
@@ -27,10 +28,14 @@ namespace HighwayEngineer.Server.Structures
     /// <see cref="JointTaper"/> into it: it stays hidden, and never draws the same surface. Both
     /// sample the same <see cref="BridgeShape"/>, so the next segment always covers it.
     /// </para>
-    /// Rasterising runs on a background thread; one bridge builds at a time.
+    /// Rasterising runs in the background, its segments' voxel maps in parallel; one bridge builds at
+    /// a time per builder.
     /// </summary>
     public sealed class BridgeBuilder
     {
+        // Storage creation is not documented as thread-safe; parallel tiles take turns at it.
+        static readonly object StorageLock = new object();
+
         public const string StoragePrefix = "HighwayEngineerBridge_";
         // A whole number of metres, so with the grid's half-voxel X shift the next segment's
         // starting face falls between samples.
@@ -137,8 +142,9 @@ namespace HighwayEngineer.Server.Structures
         /// <param name="structureMaterial">Voxel material of the deck, parapets and structure; null for concrete.</param>
         /// <param name="pavementMaterial">Voxel material of the road fill; null for the planner's default.</param>
         /// <param name="mapName">Start of its voxel maps' storage names (<see cref="NewMapName"/>), to remove them by later.</param>
+        /// <param name="progress">Counts the voxel chunks rasterised, for progress reports; null for none.</param>
         public void Build(BridgePlan plan, string structureMaterial, string pavementMaterial, Action<bool, string> done,
-            string mapName = null)
+            string mapName = null, BridgeBuildProgress progress = null)
         {
             if (_busy)
             {
@@ -164,6 +170,7 @@ namespace HighwayEngineer.Server.Structures
             {
                 try
                 {
+                    long chunks = 0;
                     for (int i = 0; i < shape.SegmentCount; i++)
                     {
                         Tile tile = CreateTile(shape, i);
@@ -171,9 +178,24 @@ namespace HighwayEngineer.Server.Structures
                             throw new InvalidOperationException("a segment is too large for one voxel map (over " +
                                 MaxStorageSize + " m)");
                         tiles.Add(tile);
+                        chunks += ChunkCount(tile);
                     }
-                    foreach (Tile tile in tiles)
-                        Rasterize(shape, tile, structureIndex, pavementIndex);
+                    if (progress != null)
+                        progress.Start(chunks, tiles.Count);
+                    // Each segment writes only its own storage, and the shape is read-only, so they run in parallel.
+                    var failures = new string[tiles.Count];
+                    MyAPIGateway.Parallel.For(0, tiles.Count, i =>
+                    {
+                        try { Rasterize(shape, tiles[i], structureIndex, pavementIndex, progress); }
+                        catch (Exception e) { failures[i] = e.Message; }
+                        if (progress != null) progress.SegmentDone();
+                    });
+                    foreach (string failure in failures)
+                        if (failure != null)
+                        {
+                            error = failure;
+                            break;
+                        }
                 }
                 catch (Exception e)
                 {
@@ -264,17 +286,33 @@ namespace HighwayEngineer.Server.Structures
             return tile;
         }
 
-        static void Rasterize(BridgeShape shape, Tile tile, byte structure, byte pavement)
+        /// <summary>
+        /// The chunks of a tile's storage its bounds touch. Only those are rasterised: the arch's
+        /// distance is approximate away from its surface, so skipping chunks by distance could cut holes.
+        /// </summary>
+        static void ChunkRange(Tile tile, out Vector3I first, out Vector3I last)
+        {
+            int chunks = tile.Size / ChunkSize;
+            first = Vector3I.Max(Vector3I.Zero, ChunkIndex(tile.Bounds.Min - (Vector3D)tile.Min));
+            last = Vector3I.Min(new Vector3I(chunks - 1), ChunkIndex(tile.Bounds.Max - (Vector3D)tile.Min));
+        }
+
+        static long ChunkCount(Tile tile)
+        {
+            Vector3I first, last;
+            ChunkRange(tile, out first, out last);
+            Vector3I size = Vector3I.Max(Vector3I.Zero, last - first + 1);
+            return (long)size.X * size.Y * size.Z;
+        }
+
+        static void Rasterize(BridgeShape shape, Tile tile, byte structure, byte pavement, BridgeBuildProgress progress)
         {
             BridgeShape.Segment segment = shape.GetSegment(tile.Segment);
             BridgeShape.Segment next = tile.Last ? segment : shape.GetSegment(tile.Segment + 1);
             var data = new MyStorageData(MyStorageDataTypeFlags.ContentAndMaterial);
             data.Resize(new Vector3I(ChunkSize));
-            // Only the chunks the bounds touch: the arch's distance is approximate away from its
-            // surface, so skipping chunks by distance could cut holes.
-            int chunks = tile.Size / ChunkSize;
-            Vector3I first = Vector3I.Max(Vector3I.Zero, ChunkIndex(tile.Bounds.Min - (Vector3D)tile.Min));
-            Vector3I last = Vector3I.Min(new Vector3I(chunks - 1), ChunkIndex(tile.Bounds.Max - (Vector3D)tile.Min));
+            Vector3I first, last;
+            ChunkRange(tile, out first, out last);
             for (int cx = first.X; cx <= last.X; cx++)
             for (int cy = first.Y; cy <= last.Y; cy++)
             for (int cz = first.Z; cz <= last.Z; cz++)
@@ -306,9 +344,12 @@ namespace HighwayEngineer.Server.Structures
                     data.Material(index, shape.IsPavement(point) ? pavement : structure);
                     any |= content != 0;
                 }
+                if (progress != null)
+                    progress.Advance();
                 if (!any) continue;
                 if (tile.Storage == null)
-                    tile.Storage = MyAPIGateway.Session.VoxelMaps.CreateStorage(new Vector3I(tile.Size));
+                    lock (StorageLock)
+                        tile.Storage = MyAPIGateway.Session.VoxelMaps.CreateStorage(new Vector3I(tile.Size));
                 tile.Storage.WriteRange(data, MyStorageDataTypeFlags.ContentAndMaterial,
                     min, min + (ChunkSize - 1), false);
             }
@@ -447,6 +488,73 @@ namespace HighwayEngineer.Server.Structures
             public int Size;
             /// <summary>Created when the first non-empty chunk is written.</summary>
             public IMyStorage Storage;
+        }
+    }
+
+    /// <summary>
+    /// How far a bridge build is, readable from any thread: the voxel chunks rasterised out of all
+    /// those its segments' bounds touch, and the segments (one voxel map each) finished. 0 until the
+    /// segments are laid out.
+    /// </summary>
+    public sealed class BridgeBuildProgress : IRoadWorkProgress
+    {
+        long _done;
+        long _total;
+        int _segmentsDone;
+        int _segments;
+
+        public double Fraction
+        {
+            get
+            {
+                long total = Interlocked.Read(ref _total);
+                return total <= 0 ? 0.0 : Math.Min(1.0, Interlocked.Read(ref _done) / (double)total);
+            }
+        }
+
+        public int PartsDone => Interlocked.CompareExchange(ref _segmentsDone, 0, 0);
+
+        public int Parts => Interlocked.CompareExchange(ref _segments, 0, 0);
+
+        internal void Start(long chunks, int segments)
+        {
+            Interlocked.Exchange(ref _done, 0);
+            Interlocked.Exchange(ref _segmentsDone, 0);
+            Interlocked.Exchange(ref _segments, segments);
+            Interlocked.Exchange(ref _total, chunks);
+        }
+
+        internal void Advance()
+        {
+            Interlocked.Increment(ref _done);
+        }
+
+        internal void SegmentDone()
+        {
+            Interlocked.Increment(ref _segmentsDone);
+        }
+    }
+
+    /// <summary>Parts of a stage counted as they finish, from any thread (the bridges planned in parallel).</summary>
+    public sealed class CountedWorkProgress : IRoadWorkProgress
+    {
+        readonly int _parts;
+        int _done;
+
+        public CountedWorkProgress(int parts)
+        {
+            _parts = parts;
+        }
+
+        public double Fraction => _parts <= 0 ? 0.0 : Math.Min(1.0, PartsDone / (double)_parts);
+
+        public int PartsDone => Interlocked.CompareExchange(ref _done, 0, 0);
+
+        public int Parts => _parts;
+
+        public void PartDone()
+        {
+            Interlocked.Increment(ref _done);
         }
     }
 }

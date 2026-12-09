@@ -53,6 +53,11 @@ namespace HighwayEngineer.Server.Contracts
         readonly Dictionary<long, IssuedBulldoze> _issued = new Dictionary<long, IssuedBulldoze>();
         long _nextQuoteId;
         bool _busy;
+        // The running bulldoze's work-list entry (one runs at a time).
+        long _work;
+
+        /// <summary>Set by the server: where bulldozes report their progress (the planner's work list, the server log).</summary>
+        public RoadWorkTracker Work;
 
         public RoadBulldozeService(RoadLibraryService library, Func<RoadCostSettings> prices,
             Action<ulong, PacketBulldozeQuoteResponse> sendQuote, Action<ulong, PacketBulldozeStatus> sendStatus)
@@ -223,9 +228,13 @@ namespace HighwayEngineer.Server.Contracts
                 State = RoadJobState.Running,
                 Message = LocHelper.Message("HighwayEngineer_Bulldoze_Running")
             });
+            _work = Work == null ? 0 : Work.Begin(RoadWorkKind.Bulldoze, quote.PlanetId, steamId, segments.Count,
+                "bulldoze " + quote.QuoteId, 1);
+            if (Work != null) Work.Stage(_work, RoadWorkStage.Removing);
             Remove(quote.PlanetId, segments, lines, (success, message) =>
             {
                 _busy = false;
+                if (Work != null) Work.End(_work, success);
                 var done = new PacketBulldozeStatus
                 {
                     RequestId = request.RequestId,

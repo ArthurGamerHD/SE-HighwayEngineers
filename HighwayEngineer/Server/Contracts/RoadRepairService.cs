@@ -77,6 +77,11 @@ namespace HighwayEngineer.Server.Contracts
         readonly RateLimiter _requestLimiter = new RateLimiter(2, 10.0);
         readonly Dictionary<long, IssuedRepair> _issued = new Dictionary<long, IssuedRepair>();
         readonly BridgeBuilder _bridges = new BridgeBuilder();
+        // The running repair's work-list entry (one repair runs at a time).
+        long _work;
+
+        /// <summary>Set by the server: where repairs report their progress (the planner's work list, the server log).</summary>
+        public RoadWorkTracker Work;
         long _nextQuoteId;
         bool _busy;
 
@@ -207,16 +212,22 @@ namespace HighwayEngineer.Server.Contracts
                 return;
             }
             _busy = true;
+            _work = Work == null ? 0 : Work.Begin(RoadWorkKind.Repair, quote.PlanetId, steamId, segments.Count,
+                "repair " + quote.QuoteId);
+            if (Work != null) Work.Stage(_work, RoadWorkStage.Repairing);
             Gather(steamId, quote.PlanetId, segments, quote.Lines, (plan, planReason, planError) =>
             {
                 if (plan == null)
                 {
                     _busy = false;
+                    if (Work != null) Work.End(_work, false);
                     status.Reason = planReason;
                     status.Message = planError;
                     _sendStatus(steamId, status);
                     return;
                 }
+                // Repaving, then one step per bridge rebuilt.
+                if (Work != null) Work.SetJobSteps(_work, 1 + plan.BridgeIds.Count);
                 _sendStatus(steamId, new PacketRepairStatus
                 {
                     RequestId = request.RequestId,
@@ -226,6 +237,7 @@ namespace HighwayEngineer.Server.Contracts
                 Run(quote, plan, (success, message) =>
                 {
                     _busy = false;
+                    if (Work != null) Work.End(_work, success);
                     if (success && quote.RepaintGuideLines)
                         _library.PaintGuideLines(quote.PlanetId, segments);
                     _sendStatus(steamId, new PacketRepairStatus
@@ -617,6 +629,9 @@ namespace HighwayEngineer.Server.Contracts
                                       : contract.Bridge.PavementMaterial);
                 string mapName = BridgeBuilder.NewMapName();
                 string oldMapName = bridge.MapName;
+                var progress = new BridgeBuildProgress();
+                if (Work != null)
+                    Work.Stage(_work, RoadWorkStage.RebuildingBridge, index + 1, bridgeIds.Count, progress);
                 _bridges.Build(plan, contract.Bridge.StructureMaterial, pavement, (success, message) =>
                 {
                     if (!success)
@@ -627,7 +642,7 @@ namespace HighwayEngineer.Server.Contracts
                     BridgeBuilder.Remove(oldMapName);
                     _library.RebuiltBridge(bridgeId, mapName, material);
                     RebuildBridges(planet, bridgeIds, index + 1, material, done);
-                }, mapName);
+                }, mapName, progress);
             });
         }
     }

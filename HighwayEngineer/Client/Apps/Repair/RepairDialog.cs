@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using Acrux.Controls;
 using HighwayEngineer.Client.Apps.BridgeSettings;
 using HighwayEngineer.Client.Apps.RoadSettings;
+using HighwayEngineer.Common.Helpers;
 
 namespace HighwayEngineer.Client.Apps.Repair
 {
@@ -20,7 +21,7 @@ namespace HighwayEngineer.Client.Apps.Repair
             DataContext = viewModel;
             InitializeComponent();
 
-            List<string> materials = RoadSettingsPanel.GetRoadMaterialOptions();
+            List<string> materials = VoxelMaterialNames.RoadOptions();
             _material = _materialSlot.Add(BridgeSettingsPanel.MaterialBox(materials, material => viewModel.Material = material));
             // Asphalt when it is there, else the first material.
             string initial = materials.Find(material =>

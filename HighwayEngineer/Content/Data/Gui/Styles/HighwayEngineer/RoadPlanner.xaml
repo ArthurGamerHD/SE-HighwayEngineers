@@ -12,12 +12,6 @@
   <Style Selector="ToggleButton.circular.bulldoze:checked Border.map-icon">
     <Setter Property="Background" Value="#1b1305" />
   </Style>
-  <Style Selector="ToggleButton.circular.roads:checked Border.map-icon">
-    <Setter Property="Background" Value="#06222b" />
-  </Style>
-  <Style Selector="ToggleButton.circular.gps:checked Border.map-icon">
-    <Setter Property="Background" Value="#0a2414" />
-  </Style>
 
   <!-- Icon buttons: the icon is sized in code, so no padding eats into it. The sizes below are the unscaled
        defaults (700 px tall); RoadPlannerView.ApplyLayout replaces them with scaled ones, and the IDE preview,
@@ -89,8 +83,8 @@
     <Setter Property="Width" Value="21" />
     <Setter Property="Height" Value="21" />
   </Style>
-  <!-- After the plain tiny button: a checked toggle (follow) shows an accent icon, as on the Minimap; roads, GPS
-       and the road tools keep their own fills below. -->
+  <!-- After the plain tiny button: a checked toggle (2D/3D, roads, GPS, auto-bridge, follow) shows an accent icon
+       on no fill, as on the Minimap; only the road tools (bulldoze, repair) keep their own fill below. -->
   <Style Selector="ToggleButton.map-button-tiny:checked Border.map-icon">
     <Setter Property="Background" Value="{DynamicResource accentColor}" />
   </Style>
@@ -100,21 +94,7 @@
   <Style Selector="ToggleButton.map-button-tiny:pointerover Border.map-icon">
     <Setter Property="Background" Value="{DynamicResource onAccentColor}" />
   </Style>
-  <!-- Road visibility: road-cyan fill while roads are shown (the default). -->
-  <Style Selector="ToggleButton.map-button-tiny.roads:checked">
-    <Setter Property="Background" Value="#55cdeb" />
-  </Style>
-  <Style Selector="ToggleButton.map-button-tiny.roads:checked Border.map-icon">
-    <Setter Property="Background" Value="#06222b" />
-  </Style>
-  <!-- GPS markers: a waypoint-green fill while the player's GPS points are shown. -->
-  <Style Selector="ToggleButton.map-button-tiny.gps:checked">
-    <Setter Property="Background" Value="#6fd38c" />
-  </Style>
-  <Style Selector="ToggleButton.map-button-tiny.gps:checked Border.map-icon">
-    <Setter Property="Background" Value="#0a2414" />
-  </Style>
-  <!-- Bridge, bulldoze, repair: a construction-amber fill makes the active tool obvious. -->
+  <!-- Bulldoze, repair: a construction-amber fill makes the active road tool obvious. -->
   <Style Selector="ToggleButton.map-button-tiny.bulldoze:checked">
     <Setter Property="Background" Value="#e0a030" />
   </Style>
@@ -149,6 +129,13 @@
   </Style>
   <Style Selector="Border.planner-notice TextBlock">
     <Setter Property="Foreground" Value="#FFFFFFFF" />
+  </Style>
+
+  <!-- The planner's flyouts (settings, auto-route): their panels' own boxes are the surface. -->
+  <Style Selector="Border.flyout-presenter.road-planner">
+    <Setter Property="Background" Value="#00000000" />
+    <Setter Property="BorderThickness" Value="0" />
+    <Setter Property="Padding" Value="0" />
   </Style>
 
   <!-- Road settings flyout. -->

@@ -1323,4 +1323,91 @@ Hírnév: {3}</value>
   <data name="HighwayEngineer_Ui_Missing" xml:space="preserve">
     <value>Az úttervezőhöz szükség van az Acrux UI modra. Add hozzá ehhez a világhoz.</value>
   </data>
+  <data name="HighwayEngineer_Planner_View2D_Title" xml:space="preserve">
+    <value>2D térkép</value>
+  </data>
+  <data name="HighwayEngineer_Planner_View2D_Tooltip" xml:space="preserve">
+    <value>A földgömb sík vetülete. Kattints a 3D terepnézetre váltáshoz.</value>
+  </data>
+  <data name="HighwayEngineer_Planner_View3D_Title" xml:space="preserve">
+    <value>3D terep</value>
+  </data>
+  <data name="HighwayEngineer_Planner_View3D_Tooltip" xml:space="preserve">
+    <value>Terep valódi domborzattal. Húzással mozgathatod, középső gombos húzással forgathatod és döntheted. Kattints a 2D térképhez való visszatéréshez.</value>
+  </data>
+  <data name="HighwayEngineer_Planner_Tip_Work" xml:space="preserve">
+    <value>Folyamatban lévő munkák ezen a bolygón</value>
+  </data>
+  <data name="HighwayEngineer_Work_Title" xml:space="preserve">
+    <value>Folyamatban lévő munkák</value>
+  </data>
+  <data name="HighwayEngineer_Work_Empty" xml:space="preserve">
+    <value>Ezen a bolygón semmi sem épül.</value>
+  </data>
+  <data name="HighwayEngineer_Work_Loading" xml:space="preserve">
+    <value>A szerver lekérdezése…</value>
+  </data>
+  <data name="HighwayEngineer_Work_NoPlanet" xml:space="preserve">
+    <value>Válassz egy bolygót a folyamatban lévő munkák megtekintéséhez.</value>
+  </data>
+  <data name="HighwayEngineer_Work_Kind_Road_One" xml:space="preserve">
+    <value>Út (1 szakasz)</value>
+  </data>
+  <data name="HighwayEngineer_Work_Kind_Road_Many" xml:space="preserve">
+    <value>Út ({0} szakasz)</value>
+  </data>
+  <data name="HighwayEngineer_Work_Kind_Bridge_One" xml:space="preserve">
+    <value>Híd (1 szakasz)</value>
+  </data>
+  <data name="HighwayEngineer_Work_Kind_Bridge_Many" xml:space="preserve">
+    <value>Híd ({0} szakasz)</value>
+  </data>
+  <data name="HighwayEngineer_Work_Kind_Repair" xml:space="preserve">
+    <value>Javítás</value>
+  </data>
+  <data name="HighwayEngineer_Work_Kind_Bulldoze" xml:space="preserve">
+    <value>Bontás</value>
+  </data>
+  <data name="HighwayEngineer_Work_Stage_WaitingForDelivery" xml:space="preserve">
+    <value>Szállításra vár</value>
+  </data>
+  <data name="HighwayEngineer_Work_Stage_AwaitingPayment" xml:space="preserve">
+    <value>Fizetésre vár</value>
+  </data>
+  <data name="HighwayEngineer_Work_Stage_Queued" xml:space="preserve">
+    <value>Sorban áll</value>
+  </data>
+  <data name="HighwayEngineer_Work_Stage_BuildingRoad" xml:space="preserve">
+    <value>Az út építése</value>
+  </data>
+  <data name="HighwayEngineer_Work_Stage_ResettingTerrain" xml:space="preserve">
+    <value>Terepmódosítások visszaállítása</value>
+  </data>
+  <data name="HighwayEngineer_Work_Stage_PlanningBridges" xml:space="preserve">
+    <value>Hidak tervezése</value>
+  </data>
+  <data name="HighwayEngineer_Work_Stage_BuildingBridge" xml:space="preserve">
+    <value>{0}/{1}. híd építése</value>
+  </data>
+  <data name="HighwayEngineer_Work_Stage_Repairing" xml:space="preserve">
+    <value>Utak javítása</value>
+  </data>
+  <data name="HighwayEngineer_Work_Stage_RebuildingBridge" xml:space="preserve">
+    <value>{0}/{1}. híd újraépítése</value>
+  </data>
+  <data name="HighwayEngineer_Work_Stage_Removing" xml:space="preserve">
+    <value>Utak eltávolítása</value>
+  </data>
+  <data name="HighwayEngineer_Work_Step" xml:space="preserve">
+    <value>{0}/{1}. lépés: {2}</value>
+  </data>
+  <data name="HighwayEngineer_Work_Parts_Segments" xml:space="preserve">
+    <value>{0}/{1} szakasz kész</value>
+  </data>
+  <data name="HighwayEngineer_Work_Parts_Planned" xml:space="preserve">
+    <value>{0}/{1} megtervezve</value>
+  </data>
+  <data name="HighwayEngineer_Work_TimeLeft" xml:space="preserve">
+    <value>Kb. {0} van hátra</value>
+  </data>
 </root>

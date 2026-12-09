@@ -1323,4 +1323,91 @@ Rykte: {3}</value>
   <data name="HighwayEngineer_Ui_Missing" xml:space="preserve">
     <value>Vägplaneraren behöver modden Acrux UI. Lägg till den i den här världen.</value>
   </data>
+  <data name="HighwayEngineer_Planner_View2D_Title" xml:space="preserve">
+    <value>2D-karta</value>
+  </data>
+  <data name="HighwayEngineer_Planner_View2D_Tooltip" xml:space="preserve">
+    <value>Platt globprojektion. Klicka för att byta till 3D-terrängvy.</value>
+  </data>
+  <data name="HighwayEngineer_Planner_View3D_Title" xml:space="preserve">
+    <value>3D-terräng</value>
+  </data>
+  <data name="HighwayEngineer_Planner_View3D_Tooltip" xml:space="preserve">
+    <value>Terräng med verklig relief. Dra för att panorera, dra med mittknappen för att vrida och luta. Klicka för att återgå till 2D-kartan.</value>
+  </data>
+  <data name="HighwayEngineer_Planner_Tip_Work" xml:space="preserve">
+    <value>Pågående arbeten på den här planeten</value>
+  </data>
+  <data name="HighwayEngineer_Work_Title" xml:space="preserve">
+    <value>Pågående arbeten</value>
+  </data>
+  <data name="HighwayEngineer_Work_Empty" xml:space="preserve">
+    <value>Ingenting byggs på den här planeten.</value>
+  </data>
+  <data name="HighwayEngineer_Work_Loading" xml:space="preserve">
+    <value>Frågar servern…</value>
+  </data>
+  <data name="HighwayEngineer_Work_NoPlanet" xml:space="preserve">
+    <value>Välj en planet för att se pågående arbeten.</value>
+  </data>
+  <data name="HighwayEngineer_Work_Kind_Road_One" xml:space="preserve">
+    <value>Väg (1 sträcka)</value>
+  </data>
+  <data name="HighwayEngineer_Work_Kind_Road_Many" xml:space="preserve">
+    <value>Väg ({0} sträckor)</value>
+  </data>
+  <data name="HighwayEngineer_Work_Kind_Bridge_One" xml:space="preserve">
+    <value>Bro (1 sträcka)</value>
+  </data>
+  <data name="HighwayEngineer_Work_Kind_Bridge_Many" xml:space="preserve">
+    <value>Bro ({0} sträckor)</value>
+  </data>
+  <data name="HighwayEngineer_Work_Kind_Repair" xml:space="preserve">
+    <value>Reparation</value>
+  </data>
+  <data name="HighwayEngineer_Work_Kind_Bulldoze" xml:space="preserve">
+    <value>Rivning</value>
+  </data>
+  <data name="HighwayEngineer_Work_Stage_WaitingForDelivery" xml:space="preserve">
+    <value>Väntar på leverans</value>
+  </data>
+  <data name="HighwayEngineer_Work_Stage_AwaitingPayment" xml:space="preserve">
+    <value>Väntar på betalning</value>
+  </data>
+  <data name="HighwayEngineer_Work_Stage_Queued" xml:space="preserve">
+    <value>I kö</value>
+  </data>
+  <data name="HighwayEngineer_Work_Stage_BuildingRoad" xml:space="preserve">
+    <value>Bygger vägen</value>
+  </data>
+  <data name="HighwayEngineer_Work_Stage_ResettingTerrain" xml:space="preserve">
+    <value>Återställer terrängändringar</value>
+  </data>
+  <data name="HighwayEngineer_Work_Stage_PlanningBridges" xml:space="preserve">
+    <value>Planerar broar</value>
+  </data>
+  <data name="HighwayEngineer_Work_Stage_BuildingBridge" xml:space="preserve">
+    <value>Bygger bro {0} av {1}</value>
+  </data>
+  <data name="HighwayEngineer_Work_Stage_Repairing" xml:space="preserve">
+    <value>Reparerar vägar</value>
+  </data>
+  <data name="HighwayEngineer_Work_Stage_RebuildingBridge" xml:space="preserve">
+    <value>Bygger om bro {0} av {1}</value>
+  </data>
+  <data name="HighwayEngineer_Work_Stage_Removing" xml:space="preserve">
+    <value>Tar bort vägar</value>
+  </data>
+  <data name="HighwayEngineer_Work_Step" xml:space="preserve">
+    <value>Steg {0} av {1}: {2}</value>
+  </data>
+  <data name="HighwayEngineer_Work_Parts_Segments" xml:space="preserve">
+    <value>{0} av {1} sträckor klara</value>
+  </data>
+  <data name="HighwayEngineer_Work_Parts_Planned" xml:space="preserve">
+    <value>{0} av {1} planerade</value>
+  </data>
+  <data name="HighwayEngineer_Work_TimeLeft" xml:space="preserve">
+    <value>Ungefär {0} kvar</value>
+  </data>
 </root>

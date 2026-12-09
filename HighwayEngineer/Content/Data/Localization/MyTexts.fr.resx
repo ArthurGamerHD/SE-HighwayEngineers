@@ -1323,4 +1323,91 @@ Réputation : {3}</value>
   <data name="HighwayEngineer_Ui_Missing" xml:space="preserve">
     <value>Le planificateur de routes nécessite le mod Acrux UI. Ajoutez-le à ce monde.</value>
   </data>
+  <data name="HighwayEngineer_Planner_View2D_Title" xml:space="preserve">
+    <value>Carte 2D</value>
+  </data>
+  <data name="HighwayEngineer_Planner_View2D_Tooltip" xml:space="preserve">
+    <value>Projection plane du globe. Cliquez pour passer à la vue 3D du terrain.</value>
+  </data>
+  <data name="HighwayEngineer_Planner_View3D_Title" xml:space="preserve">
+    <value>Terrain 3D</value>
+  </data>
+  <data name="HighwayEngineer_Planner_View3D_Tooltip" xml:space="preserve">
+    <value>Terrain avec un relief réel. Faites glisser pour vous déplacer, avec le bouton central pour pivoter et incliner. Cliquez pour revenir à la carte 2D.</value>
+  </data>
+  <data name="HighwayEngineer_Planner_Tip_Work" xml:space="preserve">
+    <value>Travaux en cours sur cette planète</value>
+  </data>
+  <data name="HighwayEngineer_Work_Title" xml:space="preserve">
+    <value>Travaux en cours</value>
+  </data>
+  <data name="HighwayEngineer_Work_Empty" xml:space="preserve">
+    <value>Rien n'est en construction sur cette planète.</value>
+  </data>
+  <data name="HighwayEngineer_Work_Loading" xml:space="preserve">
+    <value>Interrogation du serveur…</value>
+  </data>
+  <data name="HighwayEngineer_Work_NoPlanet" xml:space="preserve">
+    <value>Ciblez une planète pour voir ses travaux en cours.</value>
+  </data>
+  <data name="HighwayEngineer_Work_Kind_Road_One" xml:space="preserve">
+    <value>Route (1 tronçon)</value>
+  </data>
+  <data name="HighwayEngineer_Work_Kind_Road_Many" xml:space="preserve">
+    <value>Route ({0} tronçons)</value>
+  </data>
+  <data name="HighwayEngineer_Work_Kind_Bridge_One" xml:space="preserve">
+    <value>Pont (1 tronçon)</value>
+  </data>
+  <data name="HighwayEngineer_Work_Kind_Bridge_Many" xml:space="preserve">
+    <value>Pont ({0} tronçons)</value>
+  </data>
+  <data name="HighwayEngineer_Work_Kind_Repair" xml:space="preserve">
+    <value>Réparation</value>
+  </data>
+  <data name="HighwayEngineer_Work_Kind_Bulldoze" xml:space="preserve">
+    <value>Démolition</value>
+  </data>
+  <data name="HighwayEngineer_Work_Stage_WaitingForDelivery" xml:space="preserve">
+    <value>En attente de livraison</value>
+  </data>
+  <data name="HighwayEngineer_Work_Stage_AwaitingPayment" xml:space="preserve">
+    <value>En attente de paiement</value>
+  </data>
+  <data name="HighwayEngineer_Work_Stage_Queued" xml:space="preserve">
+    <value>En file d'attente</value>
+  </data>
+  <data name="HighwayEngineer_Work_Stage_BuildingRoad" xml:space="preserve">
+    <value>Construction de la route</value>
+  </data>
+  <data name="HighwayEngineer_Work_Stage_ResettingTerrain" xml:space="preserve">
+    <value>Réinitialisation des modifications du terrain</value>
+  </data>
+  <data name="HighwayEngineer_Work_Stage_PlanningBridges" xml:space="preserve">
+    <value>Planification des ponts</value>
+  </data>
+  <data name="HighwayEngineer_Work_Stage_BuildingBridge" xml:space="preserve">
+    <value>Construction du pont {0} sur {1}</value>
+  </data>
+  <data name="HighwayEngineer_Work_Stage_Repairing" xml:space="preserve">
+    <value>Réparation des routes</value>
+  </data>
+  <data name="HighwayEngineer_Work_Stage_RebuildingBridge" xml:space="preserve">
+    <value>Reconstruction du pont {0} sur {1}</value>
+  </data>
+  <data name="HighwayEngineer_Work_Stage_Removing" xml:space="preserve">
+    <value>Suppression des routes</value>
+  </data>
+  <data name="HighwayEngineer_Work_Step" xml:space="preserve">
+    <value>Étape {0} sur {1} : {2}</value>
+  </data>
+  <data name="HighwayEngineer_Work_Parts_Segments" xml:space="preserve">
+    <value>{0} tronçons sur {1} terminés</value>
+  </data>
+  <data name="HighwayEngineer_Work_Parts_Planned" xml:space="preserve">
+    <value>{0} sur {1} planifiés</value>
+  </data>
+  <data name="HighwayEngineer_Work_TimeLeft" xml:space="preserve">
+    <value>Environ {0} restantes</value>
+  </data>
 </root>

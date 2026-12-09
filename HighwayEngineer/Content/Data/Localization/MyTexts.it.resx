@@ -1323,4 +1323,91 @@ Reputazione: {3}</value>
   <data name="HighwayEngineer_Ui_Missing" xml:space="preserve">
     <value>Il pianificatore stradale richiede la mod Acrux UI. Aggiungila a questo mondo.</value>
   </data>
+  <data name="HighwayEngineer_Planner_View2D_Title" xml:space="preserve">
+    <value>Mappa 2D</value>
+  </data>
+  <data name="HighwayEngineer_Planner_View2D_Tooltip" xml:space="preserve">
+    <value>Proiezione piatta del globo. Fai clic per passare alla vista 3D del terreno.</value>
+  </data>
+  <data name="HighwayEngineer_Planner_View3D_Title" xml:space="preserve">
+    <value>Terreno 3D</value>
+  </data>
+  <data name="HighwayEngineer_Planner_View3D_Tooltip" xml:space="preserve">
+    <value>Terreno con rilievo reale. Trascina per spostarti, trascina con il tasto centrale per ruotare e inclinare. Fai clic per tornare alla mappa 2D.</value>
+  </data>
+  <data name="HighwayEngineer_Planner_Tip_Work" xml:space="preserve">
+    <value>Lavori in corso su questo pianeta</value>
+  </data>
+  <data name="HighwayEngineer_Work_Title" xml:space="preserve">
+    <value>Lavori in corso</value>
+  </data>
+  <data name="HighwayEngineer_Work_Empty" xml:space="preserve">
+    <value>Non si sta costruendo nulla su questo pianeta.</value>
+  </data>
+  <data name="HighwayEngineer_Work_Loading" xml:space="preserve">
+    <value>Interrogo il server…</value>
+  </data>
+  <data name="HighwayEngineer_Work_NoPlanet" xml:space="preserve">
+    <value>Seleziona un pianeta per vederne i lavori in corso.</value>
+  </data>
+  <data name="HighwayEngineer_Work_Kind_Road_One" xml:space="preserve">
+    <value>Strada (1 tratto)</value>
+  </data>
+  <data name="HighwayEngineer_Work_Kind_Road_Many" xml:space="preserve">
+    <value>Strada ({0} tratti)</value>
+  </data>
+  <data name="HighwayEngineer_Work_Kind_Bridge_One" xml:space="preserve">
+    <value>Ponte (1 tratto)</value>
+  </data>
+  <data name="HighwayEngineer_Work_Kind_Bridge_Many" xml:space="preserve">
+    <value>Ponte ({0} tratti)</value>
+  </data>
+  <data name="HighwayEngineer_Work_Kind_Repair" xml:space="preserve">
+    <value>Riparazione</value>
+  </data>
+  <data name="HighwayEngineer_Work_Kind_Bulldoze" xml:space="preserve">
+    <value>Demolizione</value>
+  </data>
+  <data name="HighwayEngineer_Work_Stage_WaitingForDelivery" xml:space="preserve">
+    <value>In attesa di consegna</value>
+  </data>
+  <data name="HighwayEngineer_Work_Stage_AwaitingPayment" xml:space="preserve">
+    <value>In attesa di pagamento</value>
+  </data>
+  <data name="HighwayEngineer_Work_Stage_Queued" xml:space="preserve">
+    <value>In coda</value>
+  </data>
+  <data name="HighwayEngineer_Work_Stage_BuildingRoad" xml:space="preserve">
+    <value>Costruzione della strada</value>
+  </data>
+  <data name="HighwayEngineer_Work_Stage_ResettingTerrain" xml:space="preserve">
+    <value>Ripristino delle modifiche al terreno</value>
+  </data>
+  <data name="HighwayEngineer_Work_Stage_PlanningBridges" xml:space="preserve">
+    <value>Progettazione dei ponti</value>
+  </data>
+  <data name="HighwayEngineer_Work_Stage_BuildingBridge" xml:space="preserve">
+    <value>Costruzione del ponte {0} di {1}</value>
+  </data>
+  <data name="HighwayEngineer_Work_Stage_Repairing" xml:space="preserve">
+    <value>Riparazione delle strade</value>
+  </data>
+  <data name="HighwayEngineer_Work_Stage_RebuildingBridge" xml:space="preserve">
+    <value>Ricostruzione del ponte {0} di {1}</value>
+  </data>
+  <data name="HighwayEngineer_Work_Stage_Removing" xml:space="preserve">
+    <value>Rimozione delle strade</value>
+  </data>
+  <data name="HighwayEngineer_Work_Step" xml:space="preserve">
+    <value>Passo {0} di {1}: {2}</value>
+  </data>
+  <data name="HighwayEngineer_Work_Parts_Segments" xml:space="preserve">
+    <value>{0} di {1} tratti completati</value>
+  </data>
+  <data name="HighwayEngineer_Work_Parts_Planned" xml:space="preserve">
+    <value>{0} di {1} progettati</value>
+  </data>
+  <data name="HighwayEngineer_Work_TimeLeft" xml:space="preserve">
+    <value>Circa {0} rimanenti</value>
+  </data>
 </root>

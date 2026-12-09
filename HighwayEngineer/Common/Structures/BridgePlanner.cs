@@ -110,7 +110,15 @@ namespace HighwayEngineer.Common.Structures
                 nodeRadii[i] = pins != null && i < pins.Length ? pins[i] : double.NaN;
             nodeRadii[0] = startRadius;
             nodeRadii[curves.Count] = endRadius;
+            double gradeDegrees = options.MaxGradeDegrees > 0.0
+                ? Math.Min(options.MaxGradeDegrees, MaxGradeDegrees)
+                : MaxGradeDegrees;
+            double maxGrade = Math.Tan(MathHelper.ToRadians(gradeDegrees));
+            double rampGrade = Math.Tan(MathHelper.ToRadians(MathHelper.Clamp(options.RampGradeDegrees, 1.0, 30.0)));
             double width = MathHelper.Clamp(options.Width, RoadLimits.MinWidthMeters, RoadLimits.MaxWidthMeters);
+            double roadHalfWidth = Math.Max(1.0, BridgeShape.HalfWidthFor(width) - BridgeShape.ParapetWidth);
+            LiftEndToTerrain(planet, curves, nodeRadii, false, roadHalfWidth, rampGrade, maxGrade);
+            LiftEndToTerrain(planet, curves, nodeRadii, true, roadHalfWidth, rampGrade, maxGrade);
             double fillDepth = MathHelper.Clamp(options.FillDepth, RoadLimits.MinDepthMeters, RoadLimits.MaxDepthMeters);
             double segmentLength = MathHelper.Clamp(options.SegmentLength, RoadLimits.MinSegmentDistanceMeters,
                 RoadLimits.MaxSegmentDistanceMeters);
@@ -125,10 +133,6 @@ namespace HighwayEngineer.Common.Structures
                 error = LocHelper.Message("HighwayEngineer_Bridge_TooShort", MinLengthMeters, Math.Round(length));
                 return null;
             }
-            double gradeDegrees = options.MaxGradeDegrees > 0.0
-                ? Math.Min(options.MaxGradeDegrees, MaxGradeDegrees)
-                : MaxGradeDegrees;
-            double maxGrade = Math.Tan(MathHelper.ToRadians(gradeDegrees));
             for (int i = 1; i < nodeRadii.Length; i++)
                 if (Math.Abs(nodeRadii[i] - nodeRadii[i - 1]) >
                     Math.Max(nodeDistances[i] - nodeDistances[i - 1], 1e-3) * maxGrade)
@@ -170,8 +174,7 @@ namespace HighwayEngineer.Common.Structures
                     : LocHelper.Message("HighwayEngineer_Bridge_ArchNoFit", archProblem);
                 return null;
             }
-            double rampGrade = Math.Tan(MathHelper.ToRadians(MathHelper.Clamp(options.RampGradeDegrees, 1.0, 30.0)));
-            double rampSlope = Math.Tan(MathHelper.ToRadians(options.RampSideDegrees > 0.0
+            double rampSlope =Math.Tan(MathHelper.ToRadians(options.RampSideDegrees > 0.0
                 ? MathHelper.Clamp(options.RampSideDegrees, 15.0, 75.0)
                 : DefaultRampSideDegrees));
             double startFill, endFill;
@@ -333,6 +336,61 @@ namespace HighwayEngineer.Common.Structures
                 else if (node == curves.Count) end = center + direction * pins[node];
             }
             return true;
+        }
+
+        /// <summary>
+        /// Raises a bridge end that sits below the terrain just past it, such as a node placed a few
+        /// metres down a mountain side, until its approach ramp can climb the rest at the ramp's
+        /// grade. Otherwise the ramp would rear up steeply out of the deck to reach the edge. The
+        /// terrain is the median across the road (as the ramp measures it) over the ramp's
+        /// transition. The end stays within the deck's grade of the nearest pinned node.
+        /// </summary>
+        static void LiftEndToTerrain(MyPlanet planet, IList<RoadCurve> curves, double[] nodeRadii, bool atEnd,
+            double roadHalfWidth, double rampGrade, double maxGrade)
+        {
+            int node = atEnd ? curves.Count : 0;
+            RoadCurve curve = atEnd ? curves[curves.Count - 1] : curves[0];
+            Vector3D direction = atEnd ? curve.End : curve.Start;
+            Vector3D outward = atEnd ? curve.TangentAt(1.0) : -curve.TangentAt(0.0);
+            Vector3D side = Vector3D.Cross(direction, outward);
+            if (side.Normalize() < 1e-8) return;
+            Vector3D center = planet.PositionComp.GetPosition();
+            double radius = nodeRadii[node];
+            var heights = new double[5];
+            double lift = 0.0;
+            for (double a = RampStep; a <= BridgeShape.TransitionMeters + 1e-6; a += RampStep)
+            {
+                Vector3D ahead = Offset(direction, outward, a / radius);
+                for (int i = 0; i < heights.Length; i++)
+                {
+                    Vector3D at = Offset(ahead, side, roadHalfWidth * (i - 2) / 2.0 / radius);
+                    Vector3D ground = SurfaceUnder(planet, center + at * radius);
+                    double groundRadius = Vector3D.Distance(ground, center);
+                    if (groundRadius < planet.MinimumRadius - 1.0) return;
+                    heights[i] = groundRadius;
+                }
+                Array.Sort(heights);
+                lift = Math.Max(lift, heights[2] - radius - rampGrade * a);
+            }
+            if (lift <= RoadLimits.BridgeTerrainToleranceMeters) return;
+
+            // Within the deck's grade of the nearest pinned node towards the bridge's other end.
+            double distance = 0.0;
+            int other = node;
+            for (int k = 0; k < curves.Count; k++)
+            {
+                int index = atEnd ? curves.Count - 1 - k : k;
+                distance += curves[index].Arc * planet.AverageRadius;
+                other = atEnd ? index : index + 1;
+                if (!double.IsNaN(nodeRadii[other])) break;
+            }
+            double ceiling = double.IsNaN(nodeRadii[other]) ? radius + lift : nodeRadii[other] + maxGrade * distance;
+            nodeRadii[node] = Math.Max(radius, Math.Min(radius + lift, ceiling));
+        }
+
+        static Vector3D Offset(Vector3D direction, Vector3D toward, double angle)
+        {
+            return Vector3D.Normalize(direction * Math.Cos(angle) + toward * Math.Sin(angle));
         }
 
         static double Lift(double[] lifts, int node)

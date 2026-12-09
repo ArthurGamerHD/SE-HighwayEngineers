@@ -1323,4 +1323,91 @@
   <data name="HighwayEngineer_Ui_Missing" xml:space="preserve">
     <value>Для планировщика дорог нужен мод Acrux UI. Добавьте его в этот мир.</value>
   </data>
+  <data name="HighwayEngineer_Planner_View2D_Title" xml:space="preserve">
+    <value>2D-карта</value>
+  </data>
+  <data name="HighwayEngineer_Planner_View2D_Tooltip" xml:space="preserve">
+    <value>Плоская проекция глобуса. Нажмите, чтобы переключиться на 3D-вид рельефа.</value>
+  </data>
+  <data name="HighwayEngineer_Planner_View3D_Title" xml:space="preserve">
+    <value>3D-рельеф</value>
+  </data>
+  <data name="HighwayEngineer_Planner_View3D_Tooltip" xml:space="preserve">
+    <value>Местность с настоящим рельефом. Перетаскивайте для перемещения, средней кнопкой — для поворота и наклона. Нажмите, чтобы вернуться к 2D-карте.</value>
+  </data>
+  <data name="HighwayEngineer_Planner_Tip_Work" xml:space="preserve">
+    <value>Текущие работы на этой планете</value>
+  </data>
+  <data name="HighwayEngineer_Work_Title" xml:space="preserve">
+    <value>Текущие работы</value>
+  </data>
+  <data name="HighwayEngineer_Work_Empty" xml:space="preserve">
+    <value>На этой планете ничего не строится.</value>
+  </data>
+  <data name="HighwayEngineer_Work_Loading" xml:space="preserve">
+    <value>Запрос к серверу…</value>
+  </data>
+  <data name="HighwayEngineer_Work_NoPlanet" xml:space="preserve">
+    <value>Выберите планету, чтобы увидеть текущие работы.</value>
+  </data>
+  <data name="HighwayEngineer_Work_Kind_Road_One" xml:space="preserve">
+    <value>Дорога (1 участок)</value>
+  </data>
+  <data name="HighwayEngineer_Work_Kind_Road_Many" xml:space="preserve">
+    <value>Дорога (участков: {0})</value>
+  </data>
+  <data name="HighwayEngineer_Work_Kind_Bridge_One" xml:space="preserve">
+    <value>Мост (1 участок)</value>
+  </data>
+  <data name="HighwayEngineer_Work_Kind_Bridge_Many" xml:space="preserve">
+    <value>Мост (участков: {0})</value>
+  </data>
+  <data name="HighwayEngineer_Work_Kind_Repair" xml:space="preserve">
+    <value>Ремонт</value>
+  </data>
+  <data name="HighwayEngineer_Work_Kind_Bulldoze" xml:space="preserve">
+    <value>Снос</value>
+  </data>
+  <data name="HighwayEngineer_Work_Stage_WaitingForDelivery" xml:space="preserve">
+    <value>Ожидание доставки</value>
+  </data>
+  <data name="HighwayEngineer_Work_Stage_AwaitingPayment" xml:space="preserve">
+    <value>Ожидание оплаты</value>
+  </data>
+  <data name="HighwayEngineer_Work_Stage_Queued" xml:space="preserve">
+    <value>В очереди</value>
+  </data>
+  <data name="HighwayEngineer_Work_Stage_BuildingRoad" xml:space="preserve">
+    <value>Строительство дороги</value>
+  </data>
+  <data name="HighwayEngineer_Work_Stage_ResettingTerrain" xml:space="preserve">
+    <value>Сброс изменений рельефа</value>
+  </data>
+  <data name="HighwayEngineer_Work_Stage_PlanningBridges" xml:space="preserve">
+    <value>Планирование мостов</value>
+  </data>
+  <data name="HighwayEngineer_Work_Stage_BuildingBridge" xml:space="preserve">
+    <value>Строительство моста {0} из {1}</value>
+  </data>
+  <data name="HighwayEngineer_Work_Stage_Repairing" xml:space="preserve">
+    <value>Ремонт дорог</value>
+  </data>
+  <data name="HighwayEngineer_Work_Stage_RebuildingBridge" xml:space="preserve">
+    <value>Перестройка моста {0} из {1}</value>
+  </data>
+  <data name="HighwayEngineer_Work_Stage_Removing" xml:space="preserve">
+    <value>Удаление дорог</value>
+  </data>
+  <data name="HighwayEngineer_Work_Step" xml:space="preserve">
+    <value>Шаг {0} из {1}: {2}</value>
+  </data>
+  <data name="HighwayEngineer_Work_Parts_Segments" xml:space="preserve">
+    <value>Готово участков: {0} из {1}</value>
+  </data>
+  <data name="HighwayEngineer_Work_Parts_Planned" xml:space="preserve">
+    <value>Спланировано: {0} из {1}</value>
+  </data>
+  <data name="HighwayEngineer_Work_TimeLeft" xml:space="preserve">
+    <value>Осталось около {0}</value>
+  </data>
 </root>

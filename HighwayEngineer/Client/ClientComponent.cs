@@ -160,6 +160,9 @@ namespace HighwayEngineer.Client
 
         public void UnloadData()
         {
+            // First, while Acrux UI is still connected: the session disconnects from it right after this.
+            Lcd.LcdSurfaceTicker.Shutdown();
+            ResetRoadWork();
             if (MyAPIGateway.Entities != null)
                 MyAPIGateway.Entities.OnEntityAdd -= LogBridgeArrived;
             MinimapLocalConfig.FlushPendingSave();

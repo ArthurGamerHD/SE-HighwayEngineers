@@ -31,6 +31,13 @@
         <StackPanel x:Name="_titlePanel" VerticalAlignment="Top" Margin="12 12 0 0">
           <TextBlock x:Name="_title" HorizontalAlignment="Left" VerticalAlignment="Center" FontSize="0.92"
                      Text="{Binding TitleText}" Foreground="{Binding TitleColor}" />
+          <!-- Work in progress on the shown planet: builds, repairs, bulldozes and waiting contracts. -->
+          <Button x:Name="_workButton" Classes="circular" HorizontalAlignment="Left"
+                  ToolTip.Tip="{ext:loc HighwayEngineer_Planner_Tip_Work}">
+            <Border Classes="map-icon">
+              <Border.OpacityMask><ImageBrush Source="Construction" Stretch="Uniform" /></Border.OpacityMask>
+            </Border>
+          </Button>
         </StackPanel>
 
 
@@ -45,23 +52,30 @@
                   ToolTip.Tip="{ext:loc HighwayEngineer_Planner_Tip_Settings}">
             <Border Classes="map-icon" OpacityMask="{Binding SettingsIcon, Converter={StaticResource iconMask}}" />
           </Button>
-          <!-- The map's toggles share one pill, as on the Minimap's planetary map. -->
+          <!-- The map's toggles share one pill, as on the Minimap's planetary map: no fill of their own, a checked
+               one shows its icon in the accent color. Only the road tools below fill when active. -->
           <Border x:Name="_displayGroup" Classes="map-multi-button" HorizontalAlignment="Right">
             <StackPanel x:Name="_displayButtons">
-              <ToggleButton x:Name="_roadsButton" Classes="circular map-button-tiny roads" HorizontalAlignment="Right"
+              <!-- Flat map / 3D terrain, as the LCD mod's planetary map; the icon shows the mode the map is in. -->
+              <ToggleButton x:Name="_surfaceViewButton" Classes="circular map-button-tiny" HorizontalAlignment="Right"
+                            IsChecked="{Binding IsSurfaceViewActive}" Command="{Binding SurfaceViewCommand}"
+                            ToolTip.Tip="{Binding SurfaceViewTip}">
+                <Border Classes="map-icon" OpacityMask="{Binding SurfaceViewIcon, Converter={StaticResource iconMask}}" />
+              </ToggleButton>
+              <ToggleButton x:Name="_roadsButton" Classes="circular map-button-tiny" HorizontalAlignment="Right"
                             IsChecked="{Binding RoadsVisible}" Command="{Binding RoadsCommand}"
                             ToolTip.Tip="{ext:loc HighwayEngineer_Planner_Tip_Roads}">
                 <Border Classes="map-icon">
                   <Border.OpacityMask><ImageBrush Source="HighwayEngineer_Icon_Road" Stretch="Uniform" /></Border.OpacityMask>
                 </Border>
               </ToggleButton>
-              <ToggleButton x:Name="_waypointsButton" Classes="circular map-button-tiny gps" HorizontalAlignment="Right"
+              <ToggleButton x:Name="_waypointsButton" Classes="circular map-button-tiny" HorizontalAlignment="Right"
                             IsVisible="{Binding WaypointsVisible}" IsChecked="{Binding WaypointsSelected}"
                             Command="{Binding WaypointsCommand}"
                             ToolTip.Tip="{ext:loc HighwayEngineer_Planner_Tip_Gps}">
                 <Border Classes="map-icon" OpacityMask="{Binding WaypointsIcon, Converter={StaticResource iconMask}}" />
               </ToggleButton>
-              <ToggleButton x:Name="_bridgeButton" Classes="circular map-button-tiny bulldoze" HorizontalAlignment="Right"
+              <ToggleButton x:Name="_bridgeButton" Classes="circular map-button-tiny" HorizontalAlignment="Right"
                             IsChecked="{Binding AutoBridge}"
                             Command="{Binding BridgeCommand}"
                             ToolTip.Tip="{ext:loc HighwayEngineer_Planner_Tip_AutoBridge}">

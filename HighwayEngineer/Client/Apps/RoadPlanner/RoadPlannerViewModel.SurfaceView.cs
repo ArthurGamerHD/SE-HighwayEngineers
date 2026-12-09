@@ -1,4 +1,5 @@
 using System;
+using Adk.Mvvm;
 using Acrux.Cartography.Maps;
 using HighwayEngineer.Client.Roads;
 using HighwayEngineer.Common.Helpers;
@@ -23,6 +24,29 @@ namespace HighwayEngineer.Client.Apps.RoadPlanner
 
         public bool IsSurfaceViewActive => _viewState.SurfaceViewActive;
 
+        // What the view toggle last showed: the renderer may also close the view itself (another planet, terrain
+        // gone), so the toggle follows the state, not only its own clicks.
+        bool _surfaceViewShown;
+
+        /// <summary>The view toggle's icon: the mode the map is in, flat (2D) or terrain (3D).</summary>
+        [PreviewWith("HighwayEngineer_Icon_Map2D")]
+        public string SurfaceViewIcon => _viewState.SurfaceViewActive ? "HighwayEngineer_Icon_Map3D" : "HighwayEngineer_Icon_Map2D";
+
+        [PreviewWith("2D map\nFlat globe projection. Click to switch to the 3D terrain view.")]
+        public string SurfaceViewTip => _viewState.SurfaceViewActive
+            ? LocHelper.GetLoc("HighwayEngineer_Planner_View3D_Title") + "\n" + LocHelper.GetLoc("HighwayEngineer_Planner_View3D_Tooltip")
+            : LocHelper.GetLoc("HighwayEngineer_Planner_View2D_Title") + "\n" + LocHelper.GetLoc("HighwayEngineer_Planner_View2D_Tooltip");
+
+        void SyncSurfaceViewToggle()
+        {
+            if (_surfaceViewShown == _viewState.SurfaceViewActive)
+                return;
+            _surfaceViewShown = _viewState.SurfaceViewActive;
+            RaisePropertyChanged<bool>(nameof(IsSurfaceViewActive));
+            RaisePropertyChanged<string>(nameof(SurfaceViewIcon));
+            RaisePropertyChanged<string>(nameof(SurfaceViewTip));
+        }
+
         void ResetSurfaceView()
         {
             _viewState.SurfaceViewActive = false;
@@ -46,6 +70,7 @@ namespace HighwayEngineer.Client.Apps.RoadPlanner
                 RoadEditorStatus = LocHelper.GetLoc("HighwayEngineer_Status_SurfaceViewOn");
             else
                 RoadEditorStatus = LocHelper.GetLoc("HighwayEngineer_Status_SurfaceViewLoading");
+            SyncSurfaceViewToggle();
         }
 
         bool EnterSurfaceView()
@@ -142,6 +167,7 @@ namespace HighwayEngineer.Client.Apps.RoadPlanner
         {
             if (_mapRenderer == null)
                 return;
+            SyncSurfaceViewToggle();
             if (!_viewState.SurfaceViewActive)
             {
                 // The renderer closed the view itself (the planet's terrain went away under it).

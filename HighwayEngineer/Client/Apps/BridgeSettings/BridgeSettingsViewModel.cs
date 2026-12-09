@@ -1,5 +1,6 @@
 using Adk.Mvvm;
 using System;
+using System.Collections.Generic;
 using Acrux.Core.Binding;
 using HighwayEngineer.Client.Infrastructure;
 using HighwayEngineer.Common.Helpers;
@@ -16,9 +17,6 @@ namespace HighwayEngineer.Client.Apps.BridgeSettings
     internal sealed class BridgeSettingsViewModel : ObservableObject
     {
         readonly BridgeSettingsConfig _config;
-        float _width = 330f;
-        float _height = 128f;
-        float _scale = 1f;
 
         public BridgeSettingsViewModel(BridgeSettingsConfig config)
         {
@@ -27,8 +25,22 @@ namespace HighwayEngineer.Client.Apps.BridgeSettings
             ResetPavementMaterial = () => PavementMaterial = BridgeSettingsConfig.Defaults.PavementMaterial;
             ResetSegment = () => SegmentMeters = BridgeSettingsConfig.Defaults.SegmentMeters;
             ResetDesign = () => Design = BridgeSettingsConfig.Defaults.Design;
+            // A saved material another session's mods provided may be missing here.
+            List<string> materials = VoxelMaterialNames.RoadOptions();
+            Materials = materials;
+            _config.StructureMaterial = VoxelMaterialNames.Pick(materials, _config.StructureMaterial);
+            _config.PavementMaterial = VoxelMaterialNames.Pick(materials, _config.PavementMaterial);
         }
 
+        /// <summary>The materials the structure and pavement lists offer.</summary>
+        [PreviewWith("Soil", "Stone_01", "Asphalt_With_A_Very_Long_Material_Name")]
+        public IReadOnlyList<string> Materials { get; private set; }
+
+        /// <summary>The bridge styles the style list offers.</summary>
+        [PreviewWith("Auto", "Beam", "Arch")]
+        public IReadOnlyList<BridgeDesign> Designs { get; } = new[] { BridgeDesign.Auto, BridgeDesign.Beam, BridgeDesign.Arch };
+
+        [PreviewWith("Stone_01")]
         public string StructureMaterial
         {
             get { return _config.StructureMaterial; }
@@ -41,6 +53,7 @@ namespace HighwayEngineer.Client.Apps.BridgeSettings
             }
         }
 
+        [PreviewWith("Asphalt_With_A_Very_Long_Material_Name")]
         public string PavementMaterial
         {
             get { return _config.PavementMaterial; }
@@ -96,18 +109,6 @@ namespace HighwayEngineer.Client.Apps.BridgeSettings
         public Action ResetPavementMaterial { get; private set; }
         public Action ResetSegment { get; private set; }
         public Action ResetDesign { get; private set; }
-
-        public float Width { get { return _width; } private set { RaiseAndSetIfChanged(ref _width, value, nameof(Width)); } }
-        public float Height { get { return _height; } private set { RaiseAndSetIfChanged(ref _height, value, nameof(Height)); } }
-        public Vector4 Padding => new Vector4(8f * _scale);
-
-        public void ApplyScale(float width, float height, float scale)
-        {
-            Width = width;
-            Height = height;
-            if (RaiseAndSetIfChanged(ref _scale, scale, "Scale"))
-                RaisePropertyChanged<Vector4>(nameof(Padding));
-        }
 
         void Changed<T>(string property, T value)
         {

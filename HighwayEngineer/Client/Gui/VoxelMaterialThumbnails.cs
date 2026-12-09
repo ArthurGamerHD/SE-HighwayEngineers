@@ -1,4 +1,5 @@
 using HighwayEngineer.Client.Gui.UserControls;
+using HighwayEngineer.Common.Helpers;
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -42,6 +43,31 @@ namespace HighwayEngineer.Client.Gui
         public static VisualElement CreateView(string subtype, float size)
         {
             return new MaterialThumbnail { Size = size, Material = subtype };
+        }
+
+        /// <summary>
+        /// A material combo box's option and selection: [thumbnail] name, in a grid so the name gets only the room
+        /// left after the thumbnail and trims with an ellipsis instead of running over the arrow.
+        /// </summary>
+        public static VisualElement CreateComboItem(ComboBox box, string material)
+        {
+            float rowHeight = box != null ? box.OptionHeight : 24f;
+            float size = Math.Max(12f, rowHeight * 0.75f);
+            var row = new Grid { VerticalAlignment = VerticalAlignment.Center };
+            row.SetColumnDefinitions(GridLength.Auto, GridLength.Star);
+            VisualElement thumbnail = CreateView(material, size);
+            thumbnail.Margin = new Vector4(0f, 0f, size * 0.35f, 0f);
+            thumbnail.VerticalAlignment = VerticalAlignment.Center;
+            row.Set(thumbnail, 0, 0, 1, 1);
+            row.Set(new TextBlock
+            {
+                Text = VoxelMaterialNames.Get(material),
+                FontSize = box != null ? box.TextScale : 0.68f,
+                Foreground = box != null ? box.Foreground : Color.White,
+                VerticalAlignment = VerticalAlignment.Center,
+                TextTrimming = TextTrimming.CharacterEllipsis
+            }, 1, 0, 1, 1);
+            return row;
         }
 
         /// <summary>

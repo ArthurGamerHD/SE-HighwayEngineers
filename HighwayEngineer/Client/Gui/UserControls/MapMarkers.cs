@@ -32,18 +32,38 @@ namespace HighwayEngineer.Client.Gui.UserControls
         public readonly List<int> GpsHashes = new List<int>();
     }
 
+    /// <summary>
+    /// Where a draft segment's middle is on screen, for marks drawn beside the road: the control
+    /// places each one clear of the drawn road, at its own size and the map's scale.
+    /// </summary>
+    public struct RoadSegmentSide
+    {
+        /// <summary>The segment's midpoint on screen.</summary>
+        public Vector2 Anchor;
+        /// <summary>Unit screen direction across the road, towards the side the grade label is on.</summary>
+        public Vector2 Normal;
+        /// <summary>Half the drawn road's width on screen, in pixels.</summary>
+        public float HalfWidth;
+
+        /// <summary>Centre of a mark reaching <paramref name="extent"/> towards the road, <paramref name="gap"/> clear of its edge.</summary>
+        public Vector2 Beside(bool labelSide, float extent, float gap)
+        {
+            return Anchor + (labelSide ? Normal : -Normal) * (HalfWidth + gap + extent);
+        }
+    }
+
     public struct RoadSegmentLabel
     {
-        public Vector2 ScreenPosition;
+        public RoadSegmentSide Side;
         public string Text;
     }
 
-    /// <summary>The bridge badge beside a draft segment: click to switch it between bridge and road.</summary>
+    /// <summary>The bridge badge beside a draft segment, opposite its grade label: click to switch it between bridge and road.</summary>
     public struct RoadBridgeToggle
     {
         /// <summary>The segment's end node.</summary>
         public int Segment;
-        public Vector2 ScreenPosition;
+        public RoadSegmentSide Side;
         public bool IsBridge;
         /// <summary>A bridge the server would refuse (too short or steep).</summary>
         public bool IsInvalid;

@@ -1,0 +1,52 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  The work-in-progress flyout: every road, bridge, repair and bulldoze running or waiting on the
+  planet the planner shows, as the server reports them. Bound to WorkListViewModel.
+-->
+<UserControl
+    xmlns="https://github.com/ArthurGamerHD/AcruxUI"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:local="using:HighwayEngineer.Client.Apps.Work"
+    xmlns:ext="using:HighwayEngineer.Client.Apps.Views.Extensions"
+    x:Class="HighwayEngineer.Client.Apps.Work.WorkListPanel"
+    x:DataType="local:WorkListViewModel">
+  <Border Classes="road-settings" Padding="8">
+    <StackPanel Spacing="6" Width="340">
+      <TextBlock Text="{ext:loc HighwayEngineer_Work_Title}" FontSize="0.65" Foreground="#FFFFFFFF" />
+      <TextBlock Text="{Binding Status}" IsVisible="{Binding HasStatus}" FontSize="0.5" TextWrapping="Wrap"
+                 Foreground="#FFAAB6BE" />
+      <ScrollViewer MaxHeight="{Binding MaxListHeight}" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+        <ItemsControl ItemsSource="{Binding Items}">
+          <ItemsControl.ItemTemplate>
+            <DataTemplate x:DataType="local:WorkItemViewModel">
+              <Grid ColumnDefinitions="Auto,*,Auto" RowDefinitions="Auto,Auto,Auto,Auto" Margin="0 4">
+                <Border Grid.RowSpan="2" Classes="map-icon" Width="18" Height="18" Margin="0 0 8 0"
+                        VerticalAlignment="Center"
+                        OpacityMask="{Binding Icon, Converter={StaticResource iconMask}}" />
+                <TextBlock Grid.Column="1" Text="{Binding Title}" FontSize="0.56" Foreground="#FFFFFFFF"
+                           VerticalAlignment="Center" />
+                <TextBlock Grid.Column="2" Text="{Binding Owner}" FontSize="0.5" Foreground="#FFAAB6BE"
+                           HorizontalAlignment="Right" VerticalAlignment="Center" Margin="12 0 0 0" />
+                <TextBlock Grid.Column="1" Grid.Row="1" Text="{Binding StageText}" FontSize="0.5"
+                           Foreground="{Binding StageColor}" VerticalAlignment="Center" />
+                <StackPanel Grid.Column="2" Grid.Row="1" Orientation="Horizontal" Spacing="8"
+                            HorizontalAlignment="Right" Margin="12 0 0 0">
+                  <TextBlock Text="{Binding Elapsed}" FontSize="0.5" Foreground="#FFAAB6BE" />
+                  <TextBlock Text="{Binding Percent}" FontSize="0.5" Foreground="#FFFFFFFF" />
+                </StackPanel>
+                <ProgressBar Grid.Column="1" Grid.ColumnSpan="2" Grid.Row="2" Height="4" Margin="0 4 0 0"
+                             Minimum="0" Maximum="1" Value="{Binding Progress}"
+                             IsIndeterminate="{Binding Indeterminate}" IsVisible="{Binding HasProgress}" />
+                <!-- The stage's parts and the time left at its rate so far. -->
+                <TextBlock Grid.Column="1" Grid.Row="3" Text="{Binding PartsText}" FontSize="0.46" Foreground="#FFAAB6BE"
+                           Margin="0 3 0 0" IsVisible="{Binding HasDetail}" />
+                <TextBlock Grid.Column="2" Grid.Row="3" Text="{Binding TimeLeft}" FontSize="0.46" Foreground="#FFAAB6BE"
+                           HorizontalAlignment="Right" Margin="12 3 0 0" IsVisible="{Binding HasDetail}" />
+              </Grid>
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+      </ScrollViewer>
+    </StackPanel>
+  </Border>
+</UserControl>

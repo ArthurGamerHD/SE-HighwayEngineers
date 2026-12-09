@@ -11,6 +11,7 @@ using Acrux.Rendering;
 using Acrux.ScreenSpace;
 using HighwayEngineer.Client.Maps;
 using HighwayEngineer.Common.Helpers;
+using HighwayEngineer.Client.Gui.Styling;
 using Sandbox.ModAPI;
 using VRage;
 using VRage.Game;
@@ -381,14 +382,36 @@ namespace HighwayEngineer.Client.Gui.UserControls
             IReadOnlyList<RoadSegmentLabel> labels, float scale)
         {
             if (labels == null) return;
+            const string font = MinimapStyles.TEXT_FONT;
+            float textScale = 0.5f * scale;
+            var padding = new Vector2(5f, 2f) * scale;
+            ITextMetrics metrics = context.TextMetrics;
             for (int i = 0; i < labels.Count; i++)
-                context.Text(labels[i].Text, labels[i].ScreenPosition,
-                    0.42f * scale, Color.White,
+            {
+                RoadSegmentLabel label = labels[i];
+                Vector2 text = metrics != null
+                    ? metrics.Measure(font, label.Text, textScale)
+                    : new Vector2(label.Text.Length * 11f, 22f) * textScale;
+                Vector2 box = text + padding * 2f;
+                // How far the box reaches towards the road along its normal, so no corner covers it.
+                float extent = Math.Abs(label.Side.Normal.X) * box.X * 0.5f +
+                               Math.Abs(label.Side.Normal.Y) * box.Y * 0.5f;
+                Vector2 center = label.Side.Beside(true, extent, RoadMarkGap * scale);
+                context.Fill(new RectangleF(center - box * 0.5f, box), new Color(0, 0, 0, 170));
+                context.Text(font, label.Text, center, textScale, Color.White,
                     HorizontalAlignment.Center, VerticalAlignment.Center,
                     TextOptions.GetDropShadow(this));
+            }
         }
 
         const float BridgeToggleSize = 22f;
+        // Space between the drawn road's edge and the grade label or bridge badge beside it.
+        const float RoadMarkGap = 4f;
+
+        static Vector2 BridgeToggleCenter(RoadBridgeToggle toggle, float scale)
+        {
+            return toggle.Side.Beside(false, BridgeToggleSize * scale * 0.5f, RoadMarkGap * scale);
+        }
 
         /// <summary>A round badge with the bridge icon: purple when the segment is a bridge, dim when it could be.</summary>
         static void DrawBridgeToggles(RenderContext context, IReadOnlyList<RoadBridgeToggle> toggles, float scale)
@@ -399,7 +422,7 @@ namespace HighwayEngineer.Client.Gui.UserControls
             for (int i = 0; i < toggles.Count; i++)
             {
                 RoadBridgeToggle toggle = toggles[i];
-                var badge = new RectangleF(toggle.ScreenPosition - new Vector2(size * 0.5f), new Vector2(size));
+                var badge = new RectangleF(BridgeToggleCenter(toggle, scale) - new Vector2(size * 0.5f), new Vector2(size));
                 context.Texture("Circle", new RectangleF(badge.Position + new Vector2(Math.Max(1f, scale)), badge.Size),
                     new Color(0, 0, 0, 210), true);
                 Color background = toggle.IsInvalid ? new Color(235, 64, 64)
@@ -418,7 +441,7 @@ namespace HighwayEngineer.Client.Gui.UserControls
             float radius = BridgeToggleSize * _scale * 0.5f + 2f;
             for (int i = _bridgeToggles.Count - 1; i >= 0; i--)
             {
-                if (Vector2.DistanceSquared(point, _bridgeToggles[i].ScreenPosition) > radius * radius) continue;
+                if (Vector2.DistanceSquared(point, BridgeToggleCenter(_bridgeToggles[i], _scale)) > radius * radius) continue;
                 segment = _bridgeToggles[i].Segment;
                 return true;
             }

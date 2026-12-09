@@ -762,14 +762,23 @@ namespace HighwayEngineer.Server.Contracts
         /// </summary>
         public Action<MyPlanet, List<RoadCurve>, Action> ResetVoxelEdits;
 
+        /// <summary>Set by the server: where builds report their progress (the planner's work list, the server log).</summary>
+        public RoadWorkTracker Work;
+
         void StartBuild(RoadContractRecord record)
         {
             _building = record;
             string modificationId = null;
             var built = new List<BuiltBridge>();
+            // Road push and terrain reset, then planning and one step per bridge.
+            int bridgeRuns = record.BridgeRuns().Count;
+            int jobSteps = (record.OnlyBridges ? 0 : 2) + (bridgeRuns > 0 ? 1 + bridgeRuns : 0);
+            long work = Work == null ? 0 : Work.Begin(record.OnlyBridges ? RoadWorkKind.Bridge : RoadWorkKind.Road,
+                record.PlanetId, record.OwnerSteamId, record.SegmentCount, "contract " + record.ContractId, jobSteps);
             Action<bool, string> done = (success, message) =>
             {
                 _building = null;
+                if (Work != null) Work.End(work, success);
                 if (success)
                     record.State = RoadContractState.Completed;
                 else
@@ -791,7 +800,9 @@ namespace HighwayEngineer.Server.Contracts
                 if (success)
                 {
                     modificationId = modification;
-                    ResetEditsAlongRoad(record, () => BuildBridges(record, 0, built, done));
+                    if (!record.OnlyBridges)
+                        ReportStage(work, RoadWorkStage.ResettingTerrain);
+                    ResetEditsAlongRoad(record, () => BuildBridges(record, work, built, done));
                 }
                 else
                     done(false, message);
@@ -799,7 +810,58 @@ namespace HighwayEngineer.Server.Contracts
             if (record.OnlyBridges)
                 bridges(true, null, null);
             else
+            {
+                ReportStage(work, RoadWorkStage.BuildingRoad);
                 RoadConstruction.Build(record, bridges);
+            }
+        }
+
+        void ReportStage(long work, RoadWorkStage stage, int step = 0, int steps = 0, IRoadWorkProgress progress = null)
+        {
+            if (Work != null)
+                Work.Stage(work, stage, step, steps, progress);
+        }
+
+        /// <summary>Contracts not running yet, for the work list: waiting for items, payment or their turn.</summary>
+        public IEnumerable<RoadWorkInfo> WaitingWork()
+        {
+            foreach (RoadContractRecord record in _store.Contracts)
+            {
+                RoadWorkStage stage;
+                float progress = -1f;
+                if (record.State == RoadContractState.Pending)
+                {
+                    stage = RoadWorkStage.WaitingForDelivery;
+                    progress = (float)DeliveredShare(record);
+                }
+                else if (record.State == RoadContractState.AwaitingPayment)
+                    stage = RoadWorkStage.AwaitingPayment;
+                else if (record.State == RoadContractState.Building && record != _building)
+                    stage = RoadWorkStage.Queued;
+                else
+                    continue;
+                yield return new RoadWorkInfo
+                {
+                    Id = record.ContractId,
+                    Kind = record.OnlyBridges ? RoadWorkKind.Bridge : RoadWorkKind.Road,
+                    Stage = stage,
+                    PlanetId = record.PlanetId,
+                    OwnerName = Work != null ? Work.OwnerName(record.OwnerSteamId) : "?",
+                    Progress = progress,
+                    SegmentCount = record.SegmentCount
+                };
+            }
+        }
+
+        /// <summary>The mean share delivered of each item the contract asks for.</summary>
+        static double DeliveredShare(RoadContractRecord record)
+        {
+            double sum = 0.0;
+            int items = 0;
+            if (record.ItemAmount > 0.0) { sum += record.Delivered / record.ItemAmount; items++; }
+            if (record.Item2Amount > 0.0) { sum += record.Delivered2 / record.Item2Amount; items++; }
+            if (record.Item3Amount > 0.0) { sum += record.Delivered3 / record.Item3Amount; items++; }
+            return items == 0 ? 1.0 : Math.Max(0.0, Math.Min(1.0, sum / items));
         }
 
         /// <summary>The contract's road segments (not its bridges), with the planet's voxel edits along them dropped.</summary>
@@ -830,77 +892,112 @@ namespace HighwayEngineer.Server.Contracts
         }
 
         /// <summary>
-        /// Plans each bridge again with the design that was priced, then builds it, one after the
-        /// other from <paramref name="run"/>.
+        /// Plans every bridge again with the design that was priced, all at once in the background,
+        /// then builds them one after the other (each one's segments in parallel).
         /// </summary>
-        void BuildBridges(RoadContractRecord record, int run, List<BuiltBridge> built, Action<bool, string> done)
+        void BuildBridges(RoadContractRecord record, long work, List<BuiltBridge> built, Action<bool, string> done)
         {
             List<BridgeRun> runs = record.BridgeRuns();
-            if (run >= runs.Count)
+            if (runs.Count == 0)
             {
                 done(true, null);
                 return;
             }
             var planet = MyAPIGateway.Entities.GetEntityById(record.PlanetId) as MyPlanet;
-            var curves = new List<RoadCurve>();
-            Vector3D start, end;
-            double[] pins;
-            if (planet == null || !BridgePlanner.TryReadRun(planet, record.Geometry, runs[run], record.Bridge.NodeLifts,
-                    curves, out start, out end, out pins))
+            var curves = new List<RoadCurve>[runs.Count];
+            var starts = new Vector3D[runs.Count];
+            var ends = new Vector3D[runs.Count];
+            var pins = new double[runs.Count][];
+            var options = new BridgeOptions[runs.Count];
+            for (int run = 0; run < runs.Count; run++)
             {
-                MyLog.Default.WriteLineAndConsole("[HighwayEngineer] Bridge: contract " + record.ContractId +
-                    " run " + run + ": its ends could not be read");
-                done(false, LocHelper.Message("HighwayEngineer_Contract_BridgeEndsMissing"));
+                curves[run] = new List<RoadCurve>();
+                if (planet == null || !BridgePlanner.TryReadRun(planet, record.Geometry, runs[run], record.Bridge.NodeLifts,
+                        curves[run], out starts[run], out ends[run], out pins[run]))
+                {
+                    MyLog.Default.WriteLineAndConsole("[HighwayEngineer] Bridge: contract " + record.ContractId +
+                        " run " + run + ": its ends could not be read");
+                    done(false, LocHelper.Message("HighwayEngineer_Contract_BridgeEndsMissing"));
+                    return;
+                }
+                options[run] = RoadQuoteJob.BridgeOptionsFor(record.Parameters, record.Bridge, record.Bridge.DesignFor(run));
+            }
+            var planned = new CountedWorkProgress(runs.Count);
+            ReportStage(work, RoadWorkStage.PlanningBridges, 0, runs.Count, planned);
+            var plans = new BridgePlan[runs.Count];
+            var errors = new string[runs.Count];
+            MyAPIGateway.Parallel.StartBackground(() =>
+            {
+                // Planning only reads the terrain.
+                MyAPIGateway.Parallel.For(0, runs.Count, run =>
+                {
+                    try
+                    {
+                        string error;
+                        plans[run] = BridgePlanner.Plan(planet, curves[run], starts[run], ends[run], pins[run],
+                            options[run], out error);
+                        errors[run] = error;
+                    }
+                    catch (Exception e)
+                    {
+                        errors[run] = e.Message;
+                    }
+                    planned.PartDone();
+                });
+            }, () =>
+            {
+                for (int run = 0; run < runs.Count; run++)
+                    if (plans[run] == null)
+                    {
+                        MyLog.Default.WriteLineAndConsole("[HighwayEngineer] Bridge: contract " + record.ContractId +
+                            " run " + run + " could not be planned: " + LocHelper.Resolve(errors[run]));
+                        done(false, errors[run]);
+                        return;
+                    }
+                BuildPlannedBridges(record, planet, runs, plans, 0, work, built, done);
+            });
+        }
+
+        void BuildPlannedBridges(RoadContractRecord record, MyPlanet planet, List<BridgeRun> runs, BridgePlan[] plans,
+            int run, long work, List<BuiltBridge> built, Action<bool, string> done)
+        {
+            if (run >= runs.Count)
+            {
+                done(true, null);
+                return;
+            }
+            if (planet == null || planet.MarkedForClose)
+            {
+                done(false, LocHelper.Message("HighwayEngineer_Error_PlanetGone"));
                 return;
             }
             BridgeBuildParameters bridge = record.Bridge;
             RoadBuildParameters road = record.Parameters;
-            BridgeOptions options = RoadQuoteJob.BridgeOptionsFor(road, bridge, bridge.DesignFor(run));
-            BridgePlan plan = null;
-            string error = null;
-            MyAPIGateway.Parallel.StartBackground(() =>
+            BridgePlan plan = plans[run];
+            string pavement = string.IsNullOrWhiteSpace(bridge.PavementMaterial) ? road.Material : bridge.PavementMaterial;
+            string mapName = BridgeBuilder.NewMapName();
+            var progress = new BridgeBuildProgress();
+            ReportStage(work, RoadWorkStage.BuildingBridge, run + 1, runs.Count, progress);
+            _bridges.Build(plan, bridge.StructureMaterial, pavement, (success, message) =>
             {
-                try
+                if (!success)
                 {
-                    plan = BridgePlanner.Plan(planet, curves, start, end, pins, options, out error);
-                }
-                catch (Exception e)
-                {
-                    error = e.Message;
-                }
-            }, () =>
-            {
-                if (plan == null)
-                {
-                    MyLog.Default.WriteLineAndConsole("[HighwayEngineer] Bridge: contract " + record.ContractId +
-                        " run " + run + " could not be planned: " + LocHelper.Resolve(error));
-                    done(false, error);
+                    done(false, message);
                     return;
                 }
-                string pavement = string.IsNullOrWhiteSpace(bridge.PavementMaterial) ? road.Material : bridge.PavementMaterial;
-                string mapName = BridgeBuilder.NewMapName();
-                Vector3D center = planet.PositionComp.GetPosition();
-                _bridges.Build(plan, bridge.StructureMaterial, pavement, (success, message) =>
+                built.Add(new BuiltBridge
                 {
-                    if (!success)
-                    {
-                        done(false, message);
-                        return;
-                    }
-                    built.Add(new BuiltBridge
-                    {
-                        Run = runs[run],
-                        MapName = mapName,
-                        Design = plan.Design,
-                        StructureCredits = (long)Math.Ceiling(plan.StructureCubicMeters *
-                                                              _quotes.Prices.ConcreteCreditsPerCubicMeter()),
-                        StartHeight = Vector3D.Distance(start, center) - planet.AverageRadius,
-                        EndHeight = Vector3D.Distance(end, center) - planet.AverageRadius,
-                        NodeHeights = Heights(plan.NodeRadii, planet.AverageRadius)
-                    });
-                    BuildBridges(record, run + 1, built, done);
-                }, mapName);
-            });
+                    Run = runs[run],
+                    MapName = mapName,
+                    Design = plan.Design,
+                    StructureCredits = (long)Math.Ceiling(plan.StructureCubicMeters *
+                                                          _quotes.Prices.ConcreteCreditsPerCubicMeter()),
+                    StartHeight = plan.NodeRadii[0] - planet.AverageRadius,
+                    EndHeight = plan.NodeRadii[plan.NodeRadii.Length - 1] - planet.AverageRadius,
+                    NodeHeights = Heights(plan.NodeRadii, planet.AverageRadius)
+                });
+                BuildPlannedBridges(record, planet, runs, plans, run + 1, work, built, done);
+            }, mapName, progress);
         }
 
         void OnGameContractFailed(long contractId, long identityId, bool isAbandon)

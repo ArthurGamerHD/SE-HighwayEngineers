@@ -9,6 +9,7 @@ using Acrux.Core.Input;
 using Acrux.ScreenSpace;
 using Jakaria.API;
 using ProceduralCubemapApi.Api;
+using HighwayEngineer.Client.Apps.Work;
 using HighwayEngineer.Client.Apps.AutoRoute;
 using HighwayEngineer.Client.Apps.BridgeSettings;
 using HighwayEngineer.Client.Apps.RoadSettings;
@@ -1318,7 +1319,9 @@ namespace HighwayEngineer.Client.Apps.RoadPlanner
         bool _layerSelectorExpanded;
         bool _waypointsVisible;
         bool _textureDirty = true;
-        byte[] _lastMapPixels;
+        // The map frames Acrux paints on its workers: each owns its pixels until its completion has run, so a new
+        // frame can start while the previous one still paints (CartographyMapRenderer keeps two in flight).
+        MapFrame[] _mapFrames = NewMapFrames();
         readonly TextureFramePresentation<MapOverlayFrame> _overlayPresentation =
             new TextureFramePresentation<MapOverlayFrame>();
         internal MapOverlayFrame PresentedOverlays => _overlayPresentation.Current;
@@ -1358,6 +1361,7 @@ namespace HighwayEngineer.Client.Apps.RoadPlanner
             BulldozeCommand = new DelegateCommand(_ => SetBulldozeMode(!BulldozeMode));
             RepairCommand = new DelegateCommand(_ => SetRepairMode(!RepairMode));
             BridgeCommand = new DelegateCommand(_ => SetAutoBridge(!AutoBridge));
+            SurfaceViewCommand = new DelegateCommand(_ => ToggleSurfaceView());
         }
 
         /// <summary>True while the map has a pending repaint.</summary>
@@ -1372,6 +1376,8 @@ namespace HighwayEngineer.Client.Apps.RoadPlanner
         public ICommand BulldozeCommand { get; private set; }
         public ICommand RepairCommand { get; private set; }
         public ICommand BridgeCommand { get; private set; }
+        /// <summary>Switches between the flat map and the 3D terrain view (the view toggle, or the surface view key).</summary>
+        public ICommand SurfaceViewCommand { get; private set; }
 
         static ICommand Command(Func<Action> action)
         {
@@ -1425,6 +1431,7 @@ namespace HighwayEngineer.Client.Apps.RoadPlanner
             LoadRoadLibraryAsync();
             PlanetSnapshot playerPlanet = _mapData.FindPlayerPlanet();
             _viewState.FocusedPlanetId = playerPlanet == null ? 0L : playerPlanet.EntityId;
+            _mapFrames = NewMapFrames();
             _mapRenderer = new CartographyMapRenderer(_cartography);
             _mapRenderer.Changed = MarkTextureDirty;
             ResetSurfaceView();
@@ -1458,6 +1465,11 @@ namespace HighwayEngineer.Client.Apps.RoadPlanner
             _frame++;
             if (_frame % 60 == 0)
                 MinimapTheme.RefreshFactionAccent();
+            if (_frame % 30 == 0)
+            {
+                PlanetSnapshot shown = ResolveFocusedPlanet();
+                WorkList.Tick(shown == null ? 0L : shown.EntityId);
+            }
             if (_frame % 180 == 0)
             {
                 _mapData.RefreshPlanets();
@@ -1474,6 +1486,9 @@ namespace HighwayEngineer.Client.Apps.RoadPlanner
             if (_frame % TRADE_STATION_REFRESH_FRAMES == 0)
                 _knownTradeStations.Refresh();
 
+            // Finished frames upload now instead of a tick later, when the game runs the paint tasks' callbacks.
+            if (_mapRenderer != null)
+                _mapRenderer.CompleteFinishedRender();
             UpdateAutoRoute();
             RefreshDepots();
             UpdateMapRequests();
@@ -1517,12 +1532,13 @@ namespace HighwayEngineer.Client.Apps.RoadPlanner
         {
             HighwayEngineerClientComponent.RoadContractChanged -= OnRoadContractChanged;
             HighwayEngineerClientComponent.RoadLibraryChanged -= OnRoadLibraryChanged;
+            WorkList.Close();
             _disposed = true;
             if (_cartography != null)
                 _cartography.PlanetInvalidated -= OnPlanetInvalidated;
             _overlayPresentation.Reset();
             ++_roadLibraryLoadGeneration;
-            _lastMapPixels = null;
+            _mapFrames = NewMapFrames();
             _bridgePreview.Detach();
             if (_mapRenderer != null)
                 _mapRenderer.Dispose();
@@ -1927,6 +1943,16 @@ namespace HighwayEngineer.Client.Apps.RoadPlanner
             }
             if (RoadCrossesItself()) return LocHelper.GetLoc("HighwayEngineer_Invalid_Crossing");
             return null;
+        }
+
+        /// <summary>The work-in-progress flyout's list, for the planet the planner shows.</summary>
+        public WorkListViewModel WorkList { get; } = new WorkListViewModel();
+
+        /// <summary>The work flyout opened: list the shown planet's work in progress.</summary>
+        public void OpenWorkList()
+        {
+            PlanetSnapshot planet = ResolveFocusedPlanet();
+            WorkList.Open(planet == null ? 0L : planet.EntityId);
         }
 
         /// <summary>Weights used by the planner's auto-route flyout.</summary>
@@ -2662,28 +2688,13 @@ namespace HighwayEngineer.Client.Apps.RoadPlanner
                 if (!bridge && !_bridgeCandidates[segment] && _roadBridgeModes[segment] == BridgeSegmentMode.Auto)
                     continue;
                 RoadCurve curve;
-                Vector2 midpoint, before, after;
-                if (!TryGetRoadCurve(planet, segment, out curve) ||
-                    !PlanetSurfaceProjector.TryProject(_mapRenderer, _mapBounds,
-                        planet.Position + curve.Evaluate(0.5) * planet.Radius, _mapData, _viewState, out midpoint))
+                RoadSegmentSide side;
+                if (!TryGetRoadCurve(planet, segment, out curve) || !TryGetSegmentSide(planet, curve, out side))
                     continue;
-                Vector2 offset = new Vector2(0f, 17f);
-                if (PlanetSurfaceProjector.TryProject(_mapRenderer, _mapBounds,
-                        planet.Position + curve.Evaluate(0.49) * planet.Radius, _mapData, _viewState, out before) &&
-                    PlanetSurfaceProjector.TryProject(_mapRenderer, _mapBounds,
-                        planet.Position + curve.Evaluate(0.51) * planet.Radius, _mapData, _viewState, out after))
-                {
-                    Vector2 direction = after - before;
-                    if (direction.LengthSquared() > 0.0001f)
-                    {
-                        direction.Normalize();
-                        offset = new Vector2(direction.Y, -direction.X) * 17f;
-                    }
-                }
                 _bridgeToggles.Add(new RoadBridgeToggle
                 {
                     Segment = segment,
-                    ScreenPosition = midpoint + offset,
+                    Side = side,
                     IsBridge = bridge,
                     IsInvalid = bridge && _invalidBridgeSegments.Contains(segment)
                 });
@@ -3430,29 +3441,9 @@ namespace HighwayEngineer.Client.Apps.RoadPlanner
             for (int segment = 1; segment < _roadNodes.Count; segment++)
             {
                 RoadCurve curve;
-                if (!TryGetRoadCurve(planet, segment, out curve)) continue;
-                Vector2 midpoint;
-                Vector3D middle = planet.Position + curve.Evaluate(0.5) * planet.Radius;
-                if (!PlanetSurfaceProjector.TryProject(_mapRenderer, _mapBounds, middle,
-                        _mapData, _viewState, out midpoint)) continue;
-
-                Vector2 before;
-                Vector2 after;
-                Vector2 offset = new Vector2(0f, -13f);
-                if (PlanetSurfaceProjector.TryProject(_mapRenderer, _mapBounds,
-                        planet.Position + curve.Evaluate(0.49) * planet.Radius,
-                        _mapData, _viewState, out before) &&
-                    PlanetSurfaceProjector.TryProject(_mapRenderer, _mapBounds,
-                        planet.Position + curve.Evaluate(0.51) * planet.Radius,
-                        _mapData, _viewState, out after))
-                {
-                    Vector2 direction = after - before;
-                    if (direction.LengthSquared() > 0.0001f)
-                    {
-                        direction.Normalize();
-                        offset = new Vector2(-direction.Y, direction.X) * 13f;
-                    }
-                }
+                RoadSegmentSide side;
+                if (!TryGetRoadCurve(planet, segment, out curve) || !TryGetSegmentSide(planet, curve, out side))
+                    continue;
 
                 // Use the curved centerline, rather than endpoint separation, for grade.
                 int samples = Math.Max(16, Math.Min(256,
@@ -3473,11 +3464,52 @@ namespace HighwayEngineer.Client.Apps.RoadPlanner
                 double angle = Math.Atan2(heightChange, length) * 180.0 / Math.PI;
                 _roadSegmentLabels.Add(new RoadSegmentLabel
                 {
-                    ScreenPosition = midpoint + offset,
+                    Side = side,
                     Text = angle.ToString("+0.0;-0.0;0.0", CultureInfo.InvariantCulture) + "°"
                 });
             }
             return _roadSegmentLabels;
+        }
+
+        /// <summary>
+        /// A draft segment's middle on screen, for the grade label and bridge badge beside it: the
+        /// screen direction across it and half the drawn road's width there (it is drawn at the
+        /// editor's width), measured by projecting the road's edge, so the marks clear the road at
+        /// any zoom, view and planet size.
+        /// </summary>
+        bool TryGetSegmentSide(PlanetSnapshot planet, RoadCurve curve, out RoadSegmentSide side)
+        {
+            side = new RoadSegmentSide { Normal = new Vector2(0f, -1f) };
+            Vector3D middle = curve.Evaluate(0.5);
+            if (!PlanetSurfaceProjector.TryProject(_mapRenderer, _mapBounds,
+                    planet.Position + middle * planet.Radius, _mapData, _viewState, out side.Anchor))
+                return false;
+            Vector2 before, after;
+            if (PlanetSurfaceProjector.TryProject(_mapRenderer, _mapBounds,
+                    planet.Position + curve.Evaluate(0.49) * planet.Radius, _mapData, _viewState, out before) &&
+                PlanetSurfaceProjector.TryProject(_mapRenderer, _mapBounds,
+                    planet.Position + curve.Evaluate(0.51) * planet.Radius, _mapData, _viewState, out after))
+            {
+                Vector2 direction = after - before;
+                if (direction.LengthSquared() > 0.0001f)
+                {
+                    direction.Normalize();
+                    side.Normal = new Vector2(-direction.Y, direction.X);
+                }
+            }
+            Vector3D across = Vector3D.Cross(middle, curve.TangentAt(0.5));
+            Vector2 edge;
+            if (across.Normalize() > 1e-8 && RoadWidthMeters > 0f)
+            {
+                double angle = RoadWidthMeters * 0.5 / planet.Radius;
+                Vector3D edgeDirection = middle * Math.Cos(angle) + across * Math.Sin(angle);
+                if (PlanetSurfaceProjector.TryProject(_mapRenderer, _mapBounds,
+                        planet.Position + edgeDirection * planet.Radius, _mapData, _viewState, out edge))
+                    side.HalfWidth = Vector2.Distance(edge, side.Anchor);
+            }
+            // The road is drawn at least a pixel wide; an edge projected off the view does not count.
+            side.HalfWidth = MathHelper.Clamp(side.HalfWidth, 1f, Math.Max(1f, Math.Min(_mapBounds.Width, _mapBounds.Height) * 0.25f));
+            return true;
         }
 
 
@@ -4127,62 +4159,146 @@ namespace HighwayEngineer.Client.Apps.RoadPlanner
                 _mapRenderer.UpdateRequests(_mapData, MapMode.PlanetaryMap, _viewState);
         }
 
+        sealed class MapFrame
+        {
+            public byte[] Pixels;
+            public Acrux.Rendering.PixelCanvas Canvas;
+            // The road overlay's raster commands, collected with the frame and run over its pixels once painted.
+            public readonly List<Action<Acrux.Rendering.PixelCanvas, int, int>> RoadRaster =
+                new List<Action<Acrux.Rendering.PixelCanvas, int, int>>();
+            public MapOverlayFrame Overlays;
+            // What it was requested for: a completion for an older renderer or texture is dropped.
+            public CartographyMapRenderer Renderer;
+            public DynamicMapTexture Texture;
+            public bool InFlight;
+        }
+
+        static MapFrame[] NewMapFrames()
+        {
+            return new[] { new MapFrame(), new MapFrame() };
+        }
+
+        // Starts painting the map on Acrux's workers. The renderer captures the view on this thread; the roads and
+        // overlays are captured right after, from the same state, and the frame uploads in OnMapFrameFinished. While
+        // both frames are in flight the texture stays dirty and the next free frame takes the newest state.
         void RenderMapTexture()
         {
             // Not ready: the texture stays dirty, so the map is drawn on the first frame it is.
             if (_mapTexture == null ||
                 !_mapTexture.IsAvailable || _mapRenderer == null || !MapPlanetsReady())
                 return;
+            MapFrame frame = null;
+            foreach (MapFrame candidate in _mapFrames)
+            {
+                if (!candidate.InFlight)
+                {
+                    frame = candidate;
+                    break;
+                }
+            }
+            if (frame == null)
+                return;
             try
             {
                 Vector2I size = _mapTexture.Size;
                 int byteCount = checked(size.X * size.Y * 4);
-                if (_lastMapPixels == null || _lastMapPixels.Length != byteCount)
-                    _lastMapPixels = new byte[byteCount];
-                var canvas = new Acrux.Rendering.PixelCanvas(_lastMapPixels, size.X, size.Y);
-                // Paint synchronously, then pair this upload with its overlays.
-                // Publish that captured state at draw time, not the newer input state.
-                _mapRenderer.Render(canvas, _mapData, MapMode.PlanetaryMap, _viewState);
-                DrawRoadOverlay(canvas);
-                MapOverlayFrame overlays = MapOverlayFrame.Capture(this, _editingNode);
-                overlays.Bounds = _mapBounds;
+                if (frame.Pixels == null || frame.Pixels.Length != byteCount ||
+                    frame.Canvas == null || frame.Canvas.Width != size.X || frame.Canvas.Height != size.Y)
                 {
-                    // Player movement remains live, but projects through the
-                    // camera/reference data of the visible texture, not new input.
-                    overlays.ProjectionData = _mapData.CaptureProjectionData();
-                    overlays.PlanetView = new MapViewState
-                    {
-                        FocusedPlanetId = _viewState.FocusedPlanetId,
-                        Zoom = _viewState.Zoom,
-                        FollowPlayer = _viewState.FollowPlayer,
-                        HasStaticCameraPosition = _viewState.HasStaticCameraPosition,
-                        StaticCameraPosition = _viewState.StaticCameraPosition,
-                        PlanetOrientation = _viewState.PlanetOrientation,
-                        HasPlanetFreeReferenceUpWorld = _viewState.HasPlanetFreeReferenceUpWorld,
-                        PlanetFreeReferenceUpWorld = _viewState.PlanetFreeReferenceUpWorld,
-                        PlanetOrbitView = _viewState.PlanetOrbitView,
-                        PlanetOrbitRight = _viewState.PlanetOrbitRight,
-                        PlanetOrbitUp = _viewState.PlanetOrbitUp,
-                        PlanetCenterOffsetNormalized = _viewState.PlanetCenterOffsetNormalized,
-                        MaximumZoom = _viewState.MaximumZoom,
-                        SurfaceViewActive = _viewState.SurfaceViewActive,
-                        SurfaceViewOnly = _viewState.SurfaceViewOnly,
-                        SurfaceViewDistance = _viewState.SurfaceViewDistance,
-                        SurfaceViewYaw = _viewState.SurfaceViewYaw,
-                        SurfaceViewPitch = _viewState.SurfaceViewPitch,
-                        AtmosphereVisible = false
-                    };
+                    frame.Pixels = new byte[byteCount];
+                    frame.Canvas = new Acrux.Rendering.PixelCanvas(frame.Pixels, size.X, size.Y);
                 }
-                _textureDirty = !_mapTexture.UploadPixels(_lastMapPixels);
-                if (!_textureDirty)
-                    GeneratedTextureNames.NotifyChanged(_mapTexture.Texture);
-                if (!_textureDirty)
-                    _overlayPresentation.Uploaded(overlays);
+                CartographyMapRenderer renderer = _mapRenderer;
+                frame.Renderer = renderer;
+                frame.Texture = _mapTexture;
+                frame.RoadRaster.Clear();
+                frame.Overlays = null;
+                if (!renderer.RequestRender(frame.Canvas, _mapData, MapMode.PlanetaryMap, _viewState,
+                        error => OnMapFrameFinished(frame, error)))
+                    return;
+                frame.InFlight = true;
+                _textureDirty = false;
+
+                // The road geometry and game queries run now, against the state the frame captured; only their
+                // raster waits for the painted pixels.
+                _roadRaster = frame.RoadRaster;
+                DrawRoadOverlay(frame.Canvas);
+                frame.Overlays = CaptureMapOverlays();
             }
             catch (Exception error)
             {
                 _textureDirty = true;
                 ErrorHandlerHelper.LogError(error, typeof(RoadPlannerViewModel));
+            }
+        }
+
+        MapOverlayFrame CaptureMapOverlays()
+        {
+            MapOverlayFrame overlays = MapOverlayFrame.Capture(this, _editingNode);
+            overlays.Bounds = _mapBounds;
+            // Player movement remains live, but projects through the
+            // camera/reference data of the visible texture, not new input.
+            overlays.ProjectionData = _mapData.CaptureProjectionData();
+            overlays.PlanetView = new MapViewState
+            {
+                FocusedPlanetId = _viewState.FocusedPlanetId,
+                Zoom = _viewState.Zoom,
+                FollowPlayer = _viewState.FollowPlayer,
+                HasStaticCameraPosition = _viewState.HasStaticCameraPosition,
+                StaticCameraPosition = _viewState.StaticCameraPosition,
+                PlanetOrientation = _viewState.PlanetOrientation,
+                HasPlanetFreeReferenceUpWorld = _viewState.HasPlanetFreeReferenceUpWorld,
+                PlanetFreeReferenceUpWorld = _viewState.PlanetFreeReferenceUpWorld,
+                PlanetOrbitView = _viewState.PlanetOrbitView,
+                PlanetOrbitRight = _viewState.PlanetOrbitRight,
+                PlanetOrbitUp = _viewState.PlanetOrbitUp,
+                PlanetCenterOffsetNormalized = _viewState.PlanetCenterOffsetNormalized,
+                MaximumZoom = _viewState.MaximumZoom,
+                SurfaceViewActive = _viewState.SurfaceViewActive,
+                SurfaceViewOnly = _viewState.SurfaceViewOnly,
+                SurfaceViewDistance = _viewState.SurfaceViewDistance,
+                SurfaceViewYaw = _viewState.SurfaceViewYaw,
+                SurfaceViewPitch = _viewState.SurfaceViewPitch,
+                AtmosphereVisible = false
+            };
+            return overlays;
+        }
+
+        // Game thread, in request order: draws the frame's roads over its painted map and uploads both.
+        void OnMapFrameFinished(MapFrame frame, Exception error)
+        {
+            frame.InFlight = false;
+            if (_disposed || frame.Renderer != _mapRenderer || frame.Texture != _mapTexture ||
+                _mapTexture == null || !_mapTexture.IsAvailable)
+                return;
+            if (error != null)
+            {
+                _textureDirty = true;
+                ErrorHandlerHelper.LogError(error, typeof(RoadPlannerViewModel));
+                return;
+            }
+            try
+            {
+                Vector2I size = _mapTexture.Size;
+                if (frame.Overlays == null || frame.Pixels.Length != checked(size.X * size.Y * 4))
+                {
+                    _textureDirty = true;
+                    return;
+                }
+                RasterBands.Paint(frame.Canvas, frame.RoadRaster);
+                frame.RoadRaster.Clear();
+                if (!_mapTexture.UploadPixels(frame.Pixels))
+                {
+                    _textureDirty = true;
+                    return;
+                }
+                GeneratedTextureNames.NotifyChanged(_mapTexture.Texture);
+                _overlayPresentation.Uploaded(frame.Overlays);
+            }
+            catch (Exception exception)
+            {
+                _textureDirty = true;
+                ErrorHandlerHelper.LogError(exception, typeof(RoadPlannerViewModel));
             }
         }
 
@@ -4244,11 +4360,11 @@ namespace HighwayEngineer.Client.Apps.RoadPlanner
             foreach (RoadPreviewSegment preview in previews)
                 DrawRoadCurve(canvas, planet, preview.Curve, preview.Color, width,
                     scaleX, scaleY, false);
-            RasterBands.Paint(canvas, _roadRaster);
-            _roadRaster.Clear();
+            // Painted with the frame (OnMapFrameFinished), over the map once it is done.
         }
 
-        readonly List<Action<Acrux.Rendering.PixelCanvas, int, int>> _roadRaster =
+        // Where the road overlay collects its raster commands: the list of the frame being requested.
+        List<Action<Acrux.Rendering.PixelCanvas, int, int>> _roadRaster =
             new List<Action<Acrux.Rendering.PixelCanvas, int, int>>();
 
         /// <summary>
@@ -4574,7 +4690,6 @@ namespace HighwayEngineer.Client.Apps.RoadPlanner
                 ? new DynamicMapTexture(GeneratedTextureNames.Next("MinimapMap"), requested)
                 : null;
             _overlayPresentation.Reset();
-            _lastMapPixels = null;
             MapTexture = _mapTexture == null ? null : _mapTexture.Texture;
             _textureDirty = true;
         }

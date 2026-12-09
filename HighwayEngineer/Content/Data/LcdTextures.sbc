@@ -54,6 +54,18 @@
             <SpritePath>Textures/Sprites/Roller.dds</SpritePath>
             <Selectable>false</Selectable>
         </LCDTextureDefinition>
+        <LCDTextureDefinition> <!-- Planner: flat map (2D) and terrain (3D) view toggle, from the LCD mod -->
+            <Id Type="LCDTextureDefinition" Subtype="HighwayEngineer_Icon_Map2D"/>
+            <SpritePath>Textures/Sprites/Map2D.dds</SpritePath>
+            <Selectable>false</Selectable>
+        </LCDTextureDefinition>
+
+        <LCDTextureDefinition>
+            <Id Type="LCDTextureDefinition" Subtype="HighwayEngineer_Icon_Map3D"/>
+            <SpritePath>Textures/Sprites/Map3D.dds</SpritePath>
+            <Selectable>false</Selectable>
+        </LCDTextureDefinition>
+
         <LCDTextureDefinition>
             <Id Type="LCDTextureDefinition" Subtype="HighwayEngineer_Icon_Bridge"/>
             <SpritePath>Textures/Sprites/Bridge.dds</SpritePath>

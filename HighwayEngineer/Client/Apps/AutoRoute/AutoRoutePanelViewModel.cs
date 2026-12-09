@@ -24,9 +24,6 @@ namespace HighwayEngineer.Client.Apps.AutoRoute
         readonly RoadSettingsConfig _config;
         readonly Action _weightsChanged;
         string _status = string.Empty;
-        float _width = 330f;
-        float _height = 128f;
-        float _scale = 1f;
 
         public AutoRoutePanelViewModel(RoadRouteWeights weights, RoadSettingsConfig config, Action weightsChanged)
         {
@@ -84,18 +81,6 @@ namespace HighwayEngineer.Client.Apps.AutoRoute
         {
             get { return _status; }
             set { RaiseAndSetIfChanged(ref _status, value ?? string.Empty, nameof(Status)); }
-        }
-
-        public float Width { get { return _width; } private set { RaiseAndSetIfChanged(ref _width, value, nameof(Width)); } }
-        public float Height { get { return _height; } private set { RaiseAndSetIfChanged(ref _height, value, nameof(Height)); } }
-        public Vector4 Padding => new Vector4(8f * _scale);
-
-        public void ApplyScale(float width, float height, float scale)
-        {
-            Width = width;
-            Height = height;
-            if (RaiseAndSetIfChanged(ref _scale, scale, "Scale"))
-                RaisePropertyChanged<Vector4>(nameof(Padding));
         }
 
         void SetWeight(ref double field, double value, string property, string label, Func<string> labelText)

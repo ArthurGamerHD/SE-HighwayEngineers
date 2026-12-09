@@ -33,6 +33,7 @@ namespace HighwayEngineer.Server
         // Drops voxel edits for repairs on this machine; clients run their own copy.
         readonly VoxelRepairQueue _voxelRepairs = new VoxelRepairQueue();
         readonly BridgeBuilder _bridges = new BridgeBuilder();
+        RoadWorkTracker _work;
 
         public HighwayEngineerServerComponent(HighwayEngineerSessionComponent session)
         {
@@ -61,6 +62,10 @@ namespace HighwayEngineer.Server
             _bulldozer = new RoadBulldozeService(_contracts.Library, () => Costs, Deliver, Deliver);
             _repairs = new RoadRepairService(_contracts.Library, _voxelRepairs, Deliver, Deliver, Broadcast);
             _contracts.ResetVoxelEdits = _repairs.ResetVoxelEdits;
+            _work = new RoadWorkTracker(Deliver) { Waiting = _contracts.WaitingWork };
+            _contracts.Work = _work;
+            _repairs.Work = _work;
+            _bulldozer.Work = _work;
             _quotes.DepotFinder = _contracts.TryFindReusableDepot;
             _quotes.ExistingRoads = _contracts.RoadsOn;
             MyVisualScriptLogicProvider.PlayerDisconnected += PlayerDisconnected;
@@ -76,6 +81,7 @@ namespace HighwayEngineer.Server
             _quotes.Update();
             _contracts.Update();
             _voxelRepairs.Update();
+            _work.Update();
         }
 
         public void SaveData()
@@ -177,6 +183,17 @@ namespace HighwayEngineer.Server
         public void HandleLocalRepairRequest(PacketRepairRequest packet)
         {
             _repairs.Request(LocalSteamId, packet);
+        }
+
+        [NetworkCallback(typeof(PacketRoadWorkWatch), NetworkCallbackFilter.FromClient | NetworkCallbackFilter.IsServer)]
+        public void HandleRoadWorkWatch(ReceivedPacketEventArgs args)
+        {
+            _work.Watch(args.SenderId, args.UnWrap<PacketRoadWorkWatch>());
+        }
+
+        public void HandleLocalRoadWorkWatch(PacketRoadWorkWatch packet)
+        {
+            _work.Watch(LocalSteamId, packet);
         }
 
         [NetworkCallback(typeof(PacketAdminCommandRequest), NetworkCallbackFilter.FromClient | NetworkCallbackFilter.IsServer)]
@@ -419,6 +436,14 @@ namespace HighwayEngineer.Server
             }
         }
 
+        void Deliver(ulong steamId, PacketRoadWorkList packet)
+        {
+            if (IsLocalClient(steamId))
+                HighwayEngineerSessionComponent.Client.HandleLocalRoadWorkList(packet);
+            else
+                HighwayEngineerSessionComponent.NetworkManager.TransmitToPlayer(packet, steamId);
+        }
+
         void Deliver(ulong steamId, PacketAdminCommandResult packet)
         {
             if (IsLocalClient(steamId))
@@ -443,6 +468,7 @@ namespace HighwayEngineer.Server
             _contracts.Library.ForgetPlayer(steamId);
             _bulldozer.ForgetPlayer(steamId);
             _repairs.ForgetPlayer(steamId);
+            _work.ForgetPlayer(steamId);
         }
     }
 }

@@ -492,16 +492,21 @@ namespace HighwayEngineer.Client.Lcd
 
         internal void DisposeOnGameThread()
         {
-            OnDisposing();
+            _disposed = true;
             LcdSurfaceTicker.Remove(this);
             if (_trackingHandle != 0L && _tracking != null)
                 _tracking.Unregister(_trackingHandle);
             _trackingHandle = 0L;
-            if (_content != null)
-                MinimapStyles.Detach(_content);
+            // Once this mod has disconnected from Acrux UI its objects may already be gone: drop them unseen.
+            if (Acrux.Toolkit.Ui.IsLoaded)
+            {
+                OnDisposing();
+                if (_content != null)
+                    MinimapStyles.Detach(_content);
+                if (_host != null)
+                    _host.Dispose();
+            }
             _content = null;
-            if (_host != null)
-                _host.Dispose();
             _host = null;
         }
     }
@@ -519,11 +524,14 @@ namespace HighwayEngineer.Client.Lcd
         static readonly List<LcdControlSurfaceScript> PendingRuns = new List<LcdControlSurfaceScript>();
         static readonly List<LcdControlSurfaceScript> PendingDisposals = new List<LcdControlSurfaceScript>();
 
+        // Set by Shutdown: no surface builds its UI again this session.
+        static bool _closed;
+
         /// <summary>Any thread: the script runs on the game thread's next update.</summary>
         internal static void RequestRun(LcdControlSurfaceScript surface)
         {
             lock (PendingLock)
-                if (!PendingRuns.Contains(surface))
+                if (!_closed && !PendingRuns.Contains(surface))
                     PendingRuns.Add(surface);
         }
 
@@ -540,7 +548,7 @@ namespace HighwayEngineer.Client.Lcd
 
         internal static void Add(LcdControlSurfaceScript surface)
         {
-            if (!Surfaces.Contains(surface))
+            if (!_closed && !Surfaces.Contains(surface))
                 Surfaces.Add(surface);
         }
 
@@ -584,16 +592,46 @@ namespace HighwayEngineer.Client.Lcd
             Snapshot.Clear();
         }
 
-        protected override void UnloadData()
+        /// <summary>
+        /// Game thread: tears down every surface, those the game has not disposed yet too. The client
+        /// calls it while it is still connected to Acrux UI, before it disconnects: session components
+        /// unload in no set order, so this ticker may unload after the client (it shuts down here then
+        /// if the client did not). Later script runs build nothing.
+        /// </summary>
+        internal static void Shutdown()
         {
-            RunPending();
-            Surfaces.Clear();
-            Snapshot.Clear();
+            var surfaces = new List<LcdControlSurfaceScript>();
             lock (PendingLock)
             {
-                PendingRuns.Clear();
+                _closed = true;
+                surfaces.AddRange(PendingDisposals);
                 PendingDisposals.Clear();
+                PendingRuns.Clear();
             }
+            foreach (LcdControlSurfaceScript surface in Surfaces)
+                if (!surfaces.Contains(surface))
+                    surfaces.Add(surface);
+            Surfaces.Clear();
+            Snapshot.Clear();
+            foreach (LcdControlSurfaceScript surface in surfaces)
+            {
+                try { surface.DisposeOnGameThread(); }
+                catch (Exception error)
+                {
+                    MyLog.Default.WriteLine("[HighwayEngineer] LCD surface teardown: " + error);
+                }
+            }
+        }
+
+        public override void LoadData()
+        {
+            lock (PendingLock)
+                _closed = false;
+        }
+
+        protected override void UnloadData()
+        {
+            Shutdown();
         }
     }
 }

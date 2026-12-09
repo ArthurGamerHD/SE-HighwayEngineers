@@ -1,5 +1,6 @@
 using Adk.Mvvm;
 using System;
+using System.Collections.Generic;
 using Acrux.Core.Binding;
 using HighwayEngineer.Client.Infrastructure;
 using HighwayEngineer.Common.Helpers;
@@ -17,9 +18,6 @@ namespace HighwayEngineer.Client.Apps.RoadSettings
     {
         readonly RoadSettingsConfig _config;
         readonly Action<RoadSettingsConfig> _apply;
-        float _width = 330f;
-        float _height = 256f;
-        float _scale = 1f;
         double _depthStep = 1.0;
 
         public RoadSettingsViewModel(RoadSettingsConfig config, Action<RoadSettingsConfig> apply)
@@ -35,9 +33,18 @@ namespace HighwayEngineer.Client.Apps.RoadSettings
             ResetAverageHeight = () => AverageHeight = RoadSettingsConfig.Defaults.AverageHeight;
             ResetFillShoulders = () => FillShoulders = RoadSettingsConfig.Defaults.FillShoulders;
             ResetGuideLines = () => GuideLines = RoadSettingsConfig.Defaults.GuideLines;
+            // A saved material another session's mods provided may be missing here.
+            List<string> materials = VoxelMaterialNames.RoadOptions();
+            Materials = materials;
+            _config.Material = VoxelMaterialNames.Pick(materials, _config.Material);
             _apply(_config);
         }
 
+        /// <summary>The materials the material list offers.</summary>
+        [PreviewWith("Soil", "Stone_01", "Asphalt_With_A_Very_Long_Material_Name")]
+        public IReadOnlyList<string> Materials { get; private set; }
+
+        [PreviewWith("Asphalt_With_A_Very_Long_Material_Name")]
         public string Material
         {
             get { return _config.Material; }
@@ -178,18 +185,6 @@ namespace HighwayEngineer.Client.Apps.RoadSettings
         public Action ResetAverageHeight { get; private set; }
         public Action ResetFillShoulders { get; private set; }
         public Action ResetGuideLines { get; private set; }
-
-        public float Width { get { return _width; } private set { RaiseAndSetIfChanged(ref _width, value, nameof(Width)); } }
-        public float Height { get { return _height; } private set { RaiseAndSetIfChanged(ref _height, value, nameof(Height)); } }
-        public Vector4 Padding => new Vector4(8f * _scale);
-
-        public void ApplyScale(float width, float height, float scale)
-        {
-            Width = width;
-            Height = height;
-            if (RaiseAndSetIfChanged(ref _scale, scale, "Scale"))
-                RaisePropertyChanged<Vector4>(nameof(Padding));
-        }
 
         void Changed<T>(string property, T value)
         {
