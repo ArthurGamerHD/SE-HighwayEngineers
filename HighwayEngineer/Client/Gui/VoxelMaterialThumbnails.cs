@@ -5,6 +5,7 @@ using System.Collections.Generic;
 using System.IO;
 using Acrux.Controls;
 using Acrux.Core;
+using Acrux.Extensions.SpaceEngineers;
 using Acrux.Layout;
 using Acrux.Rendering;
 using Acrux.ScreenSpace;
@@ -51,22 +52,25 @@ namespace HighwayEngineer.Client.Gui
         /// </summary>
         public static VisualElement CreateComboItem(ComboBox box, string material)
         {
-            float rowHeight = box != null ? box.OptionHeight : 24f;
+            float rowHeight = box != null ? SpaceEngineersComboBox.GetOptionHeight(box) : 24f;
             float size = Math.Max(12f, rowHeight * 0.75f);
             var row = new Grid { VerticalAlignment = VerticalAlignment.Center };
-            row.SetColumnDefinitions(GridLength.Auto, GridLength.Star);
+            row.ColumnDefinitions = new[] { GridLength.Auto, GridLength.Star };
             VisualElement thumbnail = CreateView(material, size);
             thumbnail.Margin = new Vector4(0f, 0f, size * 0.35f, 0f);
             thumbnail.VerticalAlignment = VerticalAlignment.Center;
-            row.Set(thumbnail, 0, 0, 1, 1);
-            row.Set(new TextBlock
+            Grid.SetColumn(thumbnail, 0);
+            row.AddChild(thumbnail);
+            var name = new TextBlock
             {
                 Text = VoxelMaterialNames.Get(material),
-                FontSize = box != null ? box.TextScale : 0.68f,
+                FontSize = box != null ? SpaceEngineersComboBox.GetTextScale(box) : 0.68f,
                 Foreground = box != null ? box.Foreground : Color.White,
                 VerticalAlignment = VerticalAlignment.Center,
                 TextTrimming = TextTrimming.CharacterEllipsis
-            }, 1, 0, 1, 1);
+            };
+            Grid.SetColumn(name, 1);
+            row.AddChild(name);
             return row;
         }
 

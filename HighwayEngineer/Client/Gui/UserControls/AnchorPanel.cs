@@ -30,7 +30,7 @@ namespace HighwayEngineer.Client.Gui.UserControls
             for (int i = 0; i < children.Count; i++)
             {
                 VisualElement child = children[i];
-                if (!child.Visible)
+                if (!child.IsVisible)
                     continue;
                 RectangleF placement;
                 if (_placements.TryGetValue(child, out placement))

@@ -6,6 +6,7 @@ using Acrux.Controls;
 using Acrux.Controls.Chrome;
 using Acrux.Controls.Primitives;
 using Acrux.Core;
+using Acrux.Extensions.SpaceEngineers;
 using Acrux.Layout;
 using Acrux.Styling;
 using HighwayEngineer.Client.Apps.AutoRoute;
@@ -55,6 +56,9 @@ namespace HighwayEngineer.Client.Apps.RoadPlanner
         PlanetWaypointMarker _selectedWaypoint;
         PlanetTradeStationMarker _selectedTradeStation;
         Color _roadActionAccent;
+        Action _captionCloseAction;
+        bool _settingsButtonSelected;
+        bool _workButtonSelected;
         // The tool the road action buttons' tooltips were last set for.
         string _roadActionsTool;
         RectangleF _contentBounds;
@@ -86,15 +90,15 @@ namespace HighwayEngineer.Client.Apps.RoadPlanner
             // The backdrop under the invoice and repair dialogs takes every pointer event (press,
             // drag, hover, wheel) itself, so the map and its controls cannot be used, nor the draft
             // changed, until the dialog closes.
-            _dialogBackdrop.Interactive = true;
+            SpaceEngineersBorder.SetInteractive(_dialogBackdrop, true);
             if (host.IsFullScreen)
-                _root.StyleClass = "planner-backdrop";
+                _root.Classes.Add("planner-backdrop");
             else
             {
                 // The footer's fixed part (planet, layer, node count) is screen-only;
                 // its changing part becomes the notice.
-                _status.Visible = false;
-                _noticeLayer.Visible = true;
+                _status.IsVisible = false;
+                _noticeLayer.IsVisible = true;
             }
 
             RoadPlannerViewModel viewModel = ViewModel;
@@ -129,10 +133,15 @@ namespace HighwayEngineer.Client.Apps.RoadPlanner
             _cursorBadge.PointerProvider = () => _mapView.IsPointerOver ? (Vector2?)_mapView.HoverPosition : null;
 
             _captionCloseButton = _captionCloseSlot.Add(new CaptionButton(CaptionGlyph.Close, "close"));
+            _captionCloseButton.Click += (sender, e) =>
+            {
+                if (_captionCloseAction != null)
+                    _captionCloseAction();
+            };
             _captionCloseButton.Bind<RoadPlannerViewModel, Action>(source => source.CloseClicked,
-                value => _captionCloseButton.Clicked = value, nameof(RoadPlannerViewModel.CloseClicked));
+                value => _captionCloseAction = value, nameof(RoadPlannerViewModel.CloseClicked));
 
-            _roadsButton.Visible = viewModel.UpdateRoadsToggle();
+            _roadsButton.IsVisible = viewModel.UpdateRoadsToggle();
 
             _streetViewControl.DragCompleted = viewModel.SpawnStreetView;
             // The road settings, with the settings of the draft's bridges under them.
@@ -158,7 +167,6 @@ namespace HighwayEngineer.Client.Apps.RoadPlanner
                 HorizontalOffset = -8f
             };
             _settingsButton.Flyout = _settingsFlyout;
-            _settingsButton.SelectedProvider = () => _settingsButton.Flyout != null && _settingsButton.Flyout.IsOpen;
 
             _workList = new WorkListPanel(viewModel.WorkList);
             // Popup content is not under the planner's root: without its own style sheet the rows' converters
@@ -174,15 +182,14 @@ namespace HighwayEngineer.Client.Apps.RoadPlanner
             _workFlyout.Opened = viewModel.OpenWorkList;
             _workFlyout.Closed = viewModel.WorkList.Close;
             _workButton.Flyout = _workFlyout;
-            _workButton.SelectedProvider = () => _workButton.Flyout != null && _workButton.Flyout.IsOpen;
 
             _confirmRoadGlyph.ColorProvider = () => MinimapTheme.UsesLightTextShade(_roadActionAccent)
                 ? Color.White
                 : new Color(8, 10, 12);
             _cancelRoadGlyph.Cancel = true;
             _autoRoadGlyph.Auto = true;
-            _pushRoadButton.Clicked = ConfirmRoadAction;
-            _cancelRoadButton.Clicked = DiscardRoadAction;
+            _pushRoadButton.Click += (sender, e) => ConfirmRoadAction();
+            _cancelRoadButton.Click += (sender, e) => DiscardRoadAction();
 
             _autoRoadButton.Flyout = new Flyout
             {
@@ -274,9 +281,12 @@ namespace HighwayEngineer.Client.Apps.RoadPlanner
             float centerWidth = Math.Min(bounds.Width * 0.48f, selectorWidth);
             float sideWidth = Math.Max(1f, (bounds.Width - centerWidth) * 0.5f);
 
-            _screenGrid.SetRows(_mainHeight, footerHeight);
-            _mapGrid.SetColumns(sideWidth, centerWidth, sideWidth);
-            _mapGrid.SetRows(topControlsHeight, middleHeight, bottomControlsHeight);
+            _screenGrid.RowDefinitions = new[] { new GridLength(_mainHeight), new GridLength(footerHeight) };
+            _mapGrid.ColumnDefinitions = new[] { new GridLength(sideWidth), new GridLength(centerWidth), new GridLength(sideWidth) };
+            _mapGrid.RowDefinitions = new[]
+            {
+                new GridLength(topControlsHeight), new GridLength(middleHeight), new GridLength(bottomControlsHeight)
+            };
 
             _title.Height = selectorHeight;
             _titlePanel.Margin = new Vector4(_edge, _edge, 0f, 0f);
@@ -320,7 +330,9 @@ namespace HighwayEngineer.Client.Apps.RoadPlanner
             if (ViewModel.AutoRouteActive && !_autoRoadButton.Flyout.IsOpen)
                 ViewModel.EndAutoRoute();
             ViewModel.Update();
-            _pushRoadButton.Enabled = ViewModel.CanPushRoad;
+            _pushRoadButton.IsEnabled = ViewModel.CanPushRoad;
+            SyncFlyoutSelected(_settingsButton, ref _settingsButtonSelected);
+            SyncFlyoutSelected(_workButton, ref _workButtonSelected);
             UpdateLayerPreviews(_layerItems);
             ApplyThemeChrome();
             SyncMapBounds();
@@ -352,8 +364,8 @@ namespace HighwayEngineer.Client.Apps.RoadPlanner
             }
             if (pending)
                 _noticeHideFrame = frame + NOTICE_FRAMES;
-            else if (_notice.Visible && frame >= _noticeHideFrame)
-                _notice.Visible = false;
+            else if (_notice.IsVisible && frame >= _noticeHideFrame)
+                _notice.IsVisible = false;
         }
 
         public void BeginDraw()
@@ -483,8 +495,8 @@ namespace HighwayEngineer.Client.Apps.RoadPlanner
             if (!visible)
                 return;
 
-            _pushRoadButton.Enabled = marking ? ViewModel.CanConfirmMarks : ViewModel.CanPushRoad;
-            _cancelRoadButton.Enabled = marking || ViewModel.CanCancelRoad;
+            _pushRoadButton.IsEnabled = marking ? ViewModel.CanConfirmMarks : ViewModel.CanPushRoad;
+            _cancelRoadButton.IsEnabled = marking || ViewModel.CanCancelRoad;
             Color accent = MinimapTheme.FactionAccent;
             if (_roadActionAccent != accent)
             {
@@ -511,7 +523,7 @@ namespace HighwayEngineer.Client.Apps.RoadPlanner
         /// <summary>Paints the shown layer buttons' previews (their cubemaps arrive through the bindings).</summary>
         static void UpdateLayerPreviews(VisualElement element)
         {
-            if (element == null || !element.Visible)
+            if (element == null || !element.IsVisible)
                 return;
             var preview = element as LayerPreview;
             if (preview != null)
@@ -526,8 +538,18 @@ namespace HighwayEngineer.Client.Apps.RoadPlanner
 
         static void SetVisible(VisualElement control, bool visible)
         {
-            if (control.Visible != visible)
-                control.Visible = visible;
+            if (control.IsVisible != visible)
+                control.IsVisible = visible;
+        }
+
+        /// <summary>Shows a flyout button as selected while its flyout is open (light dismiss closes it without an event).</summary>
+        static void SyncFlyoutSelected(Button button, ref bool shown)
+        {
+            bool open = button.Flyout != null && button.Flyout.IsOpen;
+            if (open == shown)
+                return;
+            shown = open;
+            SpaceEngineersButton.SetSelected(button, open);
         }
 
         static void ConfigureButtonStack(StackPanel panel, float itemSize, float gap, float edge, bool alignRight)

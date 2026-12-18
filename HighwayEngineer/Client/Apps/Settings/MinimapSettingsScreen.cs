@@ -2,7 +2,9 @@ using System;
 using System.Collections.Generic;
 using Acrux.Addons;
 using Acrux.Controls;
+using Acrux.Controls.Primitives;
 using Acrux.Core;
+using Acrux.Extensions.SpaceEngineers;
 using Acrux.Core.Input;
 using Acrux.Core.Invalidation;
 using Acrux.Layout;
@@ -64,6 +66,9 @@ namespace HighwayEngineer.Client.Apps.Settings
         ComboBox _themeCombo;
         RectangleF _contentBounds;
         bool _themeLayoutPending;
+        // Text drawn in the accent colour, which follows the theme and the player's faction.
+        readonly List<TextBlock> _accentTexts = new List<TextBlock>();
+        Color _shownAccent;
 
         public bool HasKeyboardFocus =>
             (_visualTree != null && _visualTree.HasKeyboardFocus) || IsInputCaptureActive;
@@ -133,6 +138,7 @@ namespace HighwayEngineer.Client.Apps.Settings
         protected override void OnDraw(float transitionAlpha)
         {
             ApplyPendingThemeLayout();
+            RefreshAccentTexts(false);
             EnsureLayout();
             if (_visualTree != null)
                 _visualTree.Draw(transitionAlpha);
@@ -150,6 +156,7 @@ namespace HighwayEngineer.Client.Apps.Settings
             }
 
             _keySelectors.Clear();
+            _accentTexts.Clear();
             _visualTree = null;
             _screenInputSource = null;
             _root = null;
@@ -164,15 +171,14 @@ namespace HighwayEngineer.Client.Apps.Settings
         void BuildVisualTree()
         {
             _closingScreen = false;
-            _root = new Window
+            _root = WithClass(new Window
             {
-                StyleClass = "settings-window",
                 Title = LocHelper.GetLoc("HighwayEngineer_Settings_WindowTitle"),
                 CanMaximize = false,
                 CanMinimize = false,
-                CloseOnEscape = false,
                 Platform = HostedWindowPlatform.Instance
-            };
+            }, "settings-window");
+            SpaceEngineersWindow.SetCloseOnEscape(_root, false);
             // The caption close button closes the Window; the screen follows it.
             _root.Closed += () =>
             {
@@ -184,37 +190,37 @@ namespace HighwayEngineer.Client.Apps.Settings
             _root.Child = _windowContent;
 
             _header = new Panel();
-            _windowContent.Set(_header, 0, 0);
+            Grid.SetColumn(_header, 0);
+            Grid.SetRow(_header, 0);
+            _windowContent.AddChild(_header);
 
-            _header.Add(new TextBlock
+            _header.Add(AccentText(WithClass(new TextBlock
             {
-                StyleClass = "settings-header",
                 Text = LocHelper.GetLoc("HighwayEngineer_Settings_Header"),
                 FontSize = 0.94f,
-                ColorProvider = () => MinimapTheme.Accent,
                 VerticalAlignment = VerticalAlignment.Center,
                 HorizontalAlignment = HorizontalAlignment.Center
-            });
+            }, "settings-header")));
             _header.Add(new FixedSpacer());
 
-            _closeButton = _header.Add(new Button
+            _closeButton = _header.Add(WithClass(new Button
             {
-                StyleClass = "close-button",
-                Icon = "HighwayEngineer_Icon_Cross",
                 HorizontalAlignment = HorizontalAlignment.Right,
-                VerticalAlignment = VerticalAlignment.Center,
-                Clicked = Close
-            });
+                VerticalAlignment = VerticalAlignment.Center
+            }, "close-button"));
+            SpaceEngineersButton.SetIcon(_closeButton, "HighwayEngineer_Icon_Cross");
+            _closeButton.Click += (sender, e) => Close();
 
-            _scroller = new ScrollViewer
+            _scroller = WithClass(new ScrollViewer
             {
-                StyleClass = "settings-scroll",
-                VerticalScrollEnabled = true,
-                HorizontalScrollEnabled = false,
-                InputEnabled = true,
-                WheelStep = 44f
-            };
-            _windowContent.Set(_scroller, 0, 1);
+                VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
+                HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled,
+                IsEnabled = true
+            }, "settings-scroll");
+            _scroller.SmallChange = new Vector2(_scroller.SmallChange.X, 44f);
+            Grid.SetColumn(_scroller, 0);
+            Grid.SetRow(_scroller, 1);
+            _windowContent.AddChild(_scroller);
 
             _content = new StackPanel();
             _scroller.Child = _content;
@@ -230,10 +236,8 @@ namespace HighwayEngineer.Client.Apps.Settings
                     SaveAndApply();
                     _themeLayoutPending = true;
                 },
-                OnThemeComboStateChanged)
-            {
-                StyleClass = "settings-anchor"
-            };
+                OnThemeComboStateChanged);
+            _themeCombo.Classes.Add("settings-anchor");
             _themeCombo.SelectedItem = _config.Theme;
             AddRow(LocHelper.GetLoc("HighwayEngineer_Settings_Theme"), _themeCombo);
 
@@ -277,22 +281,21 @@ namespace HighwayEngineer.Client.Apps.Settings
 
             MinimapStyles.Attach(_root);
             _visualTree = _gui.CreateVisualTree(_root);
-            _root.Open();
+            RefreshAccentTexts(true);
+            _root.Show();
         }
 
         void AddHeading(string text, bool title)
         {
-            _content.Add(new TextBlock
+            _content.Add(AccentText(WithClass(new TextBlock
             {
-                StyleClass = title ? "settings-header" : "settings-section-heading",
                 Height = title ? 46f : 34f,
                 Text = text,
                 FontSize = title ? 0.94f : 0.76f,
-                ColorProvider = () => MinimapTheme.Accent,
                 TextAlignment = title
                     ? HorizontalAlignment.Center
                     : HorizontalAlignment.Left
-            });
+            }, title ? "settings-header" : "settings-section-heading")));
         }
 
         void AddSeparator()
@@ -301,7 +304,7 @@ namespace HighwayEngineer.Client.Apps.Settings
             {
                 CornerRadius = Vector4.Zero,
                 BorderThickness = Vector4.Zero,
-                BackgroundColorProvider = () => MinimapTheme.OutlineVariant,
+                Background = MinimapTheme.OutlineVariant,
                 HorizontalAlignment = HorizontalAlignment.Stretch,
                 VerticalAlignment = VerticalAlignment.Center
             });
@@ -310,10 +313,7 @@ namespace HighwayEngineer.Client.Apps.Settings
 
         void AddToggleRow(string label, Func<bool> provider, Action<bool> changed)
         {
-            var toggle = new ToggleSwitch(provider, changed)
-            {
-                StyleClass = "settings-toggle"
-            };
+            var toggle = WithClass(new ToggleSwitch(provider, changed), "settings-toggle");
             AddRow(label, toggle);
         }
 
@@ -326,19 +326,16 @@ namespace HighwayEngineer.Client.Apps.Settings
                 _config.Save();
             }, () => OnKeySelectorStateChanged(selector))
             {
-                KeyProvider = provider,
-                StyleClass = "settings-key-selector"
+                KeyProvider = provider
             };
+            selector.Classes.Add("settings-key-selector");
             _keySelectors.Add(selector);
             AddRow(label, selector);
         }
 
         void AddRow(string label, VisualElement control)
         {
-            var row = new SettingsRow(label, control)
-            {
-                StyleClass = "settings-row"
-            };
+            var row = WithClass(new SettingsRow(label, control), "settings-row");
             _content.Add(row);
         }
 
@@ -347,7 +344,7 @@ namespace HighwayEngineer.Client.Apps.Settings
             if (active != null && active.IsOpen)
             {
                 if (_themeCombo != null)
-                    _themeCombo.Close();
+                    _themeCombo.IsDropDownOpen = false;
                 for (int i = 0; i < _keySelectors.Count; i++)
                 {
                     if (!ReferenceEquals(_keySelectors[i], active))
@@ -360,9 +357,9 @@ namespace HighwayEngineer.Client.Apps.Settings
         bool CloseTransientControls()
         {
             bool closed = false;
-            if (_themeCombo != null && _themeCombo.IsOpen)
+            if (_themeCombo != null && _themeCombo.IsDropDownOpen)
             {
-                _themeCombo.Close();
+                _themeCombo.IsDropDownOpen = false;
                 closed = true;
             }
             for (int i = 0; i < _keySelectors.Count; i++)
@@ -463,11 +460,11 @@ namespace HighwayEngineer.Client.Apps.Settings
                 _scroller.Margin = Vector4.Zero;
 
             // ADK's title bar carries the title and close button, so the custom header collapses.
-            _header.Visible = false;
+            _header.IsVisible = false;
             float innerHeight = Math.Max(
                 1f,
                 height - FluentTitleBarHeightPixels - padding * 2f);
-            _windowContent.SetRows(0f, innerHeight);
+            _windowContent.RowDefinitions = new[] { new GridLength(0f), new GridLength(innerHeight) };
         }
 
         void LayoutSpaceEngineers()
@@ -492,7 +489,7 @@ namespace HighwayEngineer.Client.Apps.Settings
             _root.Width = width;
             _root.Height = height;
             _root.Padding = new Vector4(outerPadding);
-            _header.Visible = true;
+            _header.IsVisible = true;
 
             // Keep the title/close control near the screen edge, while the scrolling
             // option rows use Keen's ~90 px left/right control inset.
@@ -506,9 +503,34 @@ namespace HighwayEngineer.Client.Apps.Settings
             float innerHeight = Math.Max(
                 1f,
                 height - outerPadding * 2f);
-            _windowContent.SetRows(
-                headerHeight,
-                Math.Max(1f, innerHeight - headerHeight));
+            _windowContent.RowDefinitions = new[]
+            {
+                new GridLength(headerHeight), new GridLength(Math.Max(1f, innerHeight - headerHeight))
+            };
+        }
+
+        static T WithClass<T>(T control, string styleClass) where T : Control
+        {
+            control.Classes.Add(styleClass);
+            return control;
+        }
+
+        TextBlock AccentText(TextBlock text)
+        {
+            text.Foreground = MinimapTheme.Accent;
+            _accentTexts.Add(text);
+            return text;
+        }
+
+        /// <summary>Keeps the headings on the accent colour, which changes with the theme and the faction.</summary>
+        void RefreshAccentTexts(bool force)
+        {
+            Color accent = MinimapTheme.Accent;
+            if (!force && accent == _shownAccent)
+                return;
+            _shownAccent = accent;
+            for (int i = 0; i < _accentTexts.Count; i++)
+                _accentTexts[i].Foreground = accent;
         }
 
         static string FormatTheme(MinimapStyleTheme theme)
@@ -556,14 +578,13 @@ namespace HighwayEngineer.Client.Apps.Settings
 
             public SettingsRow(string label, VisualElement control)
             {
-                _label = Add(new TextBlock
+                _label = Add(WithClass(new TextBlock
                 {
                     Text = label,
-                    StyleClass = "settings-label",
                     FontSize = 0.70f,
                     Foreground = Color.White,
                     VerticalAlignment = VerticalAlignment.Center
-                });
+                }, "settings-label"));
                 _control = Add(control);
             }
 

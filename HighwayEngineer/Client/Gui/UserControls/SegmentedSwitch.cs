@@ -5,6 +5,7 @@ using System;
 using System.Collections.Generic;
 using Acrux.Controls;
 using Acrux.Core;
+using Acrux.Extensions.SpaceEngineers;
 using Acrux.Core.Invalidation;
 using Acrux.Core.PropertySystem;
 using Acrux.Layout;
@@ -33,6 +34,10 @@ namespace HighwayEngineer.Client.Gui.UserControls
         readonly Border _rightBorder;
         readonly TextBlock _leftTextBlock;
         readonly TextBlock _rightTextBlock;
+        readonly BackgroundColorSync _backgroundColor;
+        readonly BackgroundColorSync _animationColor;
+        readonly BackgroundColorSync _leftColor;
+        readonly BackgroundColorSync _rightColor;
 
         int _targetIndex;
         int _animationStartFrame;
@@ -44,44 +49,52 @@ namespace HighwayEngineer.Client.Gui.UserControls
             _backgroundBorder = Add(new Border
             {
                 Padding = new Vector4(InnerPadding, InnerPadding, InnerPadding, InnerPadding),
-                CornerRadius = new Vector4(CornerRadius),
-                UseGeneratedTexture = true,
-                BackgroundColorProvider = () => MinimapTheme.SurfaceHigh,
-                ShadowColor = MinimapTheme.Shadow,
-                ShadowOffset = new Vector2(2f)
+                CornerRadius = new Vector4(CornerRadius)
             });
+            _backgroundColor = new BackgroundColorSync(_backgroundBorder);
+            _backgroundColor.Update(MinimapTheme.SurfaceHigh);
+            SpaceEngineersBorder.SetUseGeneratedTexture(_backgroundBorder, true);
+            SpaceEngineersBorder.SetShadowColor(_backgroundBorder, MinimapTheme.Shadow);
+            SpaceEngineersBorder.SetShadowOffset(_backgroundBorder, new Vector2(2f));
 
             _grid = new Grid(2, 1);
             _backgroundBorder.Child = _grid;
 
             // This border is visual-only and exists only while the thumb is moving.
             // It is added first so segment text and pointer states render above it.
-            _animationBorder = _grid.Set(new Border
+            _animationBorder = new Border
             {
                 CornerRadius = new Vector4(CornerRadius),
-                UseGeneratedTexture = true,
-                BackgroundColorProvider = () => MinimapTheme.AccentContainer,
-                Interactive = false,
-                Visible = false
-            }, 0, 0, 2, 1);
+                IsVisible = false
+            };
+            SpaceEngineersBorder.SetUseGeneratedTexture(_animationBorder, true);
+            SpaceEngineersBorder.SetInteractive(_animationBorder, false);
+            Grid.SetColumnSpan(_animationBorder, 2);
+            _grid.AddChild(_animationBorder);
+            _animationColor = new BackgroundColorSync(_animationBorder);
+            _animationColor.Update(MinimapTheme.AccentContainer);
 
             _leftBorder = CreateSegmentBorder(0);
             _rightBorder = CreateSegmentBorder(1);
-            _grid.Set(_leftBorder, 0, 0);
-            _grid.Set(_rightBorder, 1, 0);
+            Grid.SetColumn(_leftBorder, 0);
+            _grid.AddChild(_leftBorder);
+            Grid.SetColumn(_rightBorder, 1);
+            _grid.AddChild(_rightBorder);
+            _leftColor = new BackgroundColorSync(_leftBorder);
+            _rightColor = new BackgroundColorSync(_rightBorder);
 
             _leftTextBlock = new TextBlock
             {
                 FontSize = 0.68f,
-                TextAlignment = HorizontalAlignment.Center,
-                VerticalTextAlignment = VerticalAlignment.Center
+                TextAlignment = HorizontalAlignment.Center
             };
+            SpaceEngineersTextBlock.SetVerticalTextAlignment(_leftTextBlock, VerticalAlignment.Center);
             _rightTextBlock = new TextBlock
             {
                 FontSize = 0.68f,
-                TextAlignment = HorizontalAlignment.Center,
-                VerticalTextAlignment = VerticalAlignment.Center
+                TextAlignment = HorizontalAlignment.Center
             };
+            SpaceEngineersTextBlock.SetVerticalTextAlignment(_rightTextBlock, VerticalAlignment.Center);
             _leftBorder.Child = _leftTextBlock;
             _rightBorder.Child = _rightTextBlock;
         }
@@ -105,14 +118,16 @@ namespace HighwayEngineer.Client.Gui.UserControls
             bool animating = IsAnimating(frame);
             int selectedIndex = GetSelectedIndex();
 
-            _animationBorder.Visible = animating;
+            _backgroundColor.Update(MinimapTheme.SurfaceHigh);
+            _animationColor.Update(MinimapTheme.AccentContainer);
+            _animationBorder.IsVisible = animating;
             if (animating)
                 ArrangeAnimationBorder(selectionPosition);
 
             Color hover = MinimapTheme.AccentHover;
             hover.A = 120;
-            ConfigureSegmentBorder(_leftBorder, selectedIndex == 0, animating, hover);
-            ConfigureSegmentBorder(_rightBorder, selectedIndex == 1, animating, hover);
+            ConfigureSegmentBorder(_leftBorder, _leftColor, selectedIndex == 0, animating, hover);
+            ConfigureSegmentBorder(_rightBorder, _rightColor, selectedIndex == 1, animating, hover);
 
             _leftTextBlock.Text = LeftText;
             _rightTextBlock.Text = RightText;
@@ -131,16 +146,17 @@ namespace HighwayEngineer.Client.Gui.UserControls
             var border = new Border
             {
                 CornerRadius = new Vector4(CornerRadius),
-                UseGeneratedTexture = true,
-                Interactive = true,
-                BackgroundColor = Color.Transparent
+                Background = Color.Transparent
             };
-            border.Clicked = () => SelectSegment(index);
+            SpaceEngineersBorder.SetUseGeneratedTexture(border, true);
+            SpaceEngineersBorder.SetInteractive(border, true);
+            SpaceEngineersBorder.SetClicked(border, () => SelectSegment(index));
             return border;
         }
 
         static void ConfigureSegmentBorder(
             Border border,
+            BackgroundColorSync background,
             bool selected,
             bool animating,
             Color hover)
@@ -149,11 +165,11 @@ namespace HighwayEngineer.Client.Gui.UserControls
                 ? MinimapTheme.AccentContainer
                 : Color.Transparent;
             if (border.IsPressed)
-                border.BackgroundColor = MinimapTheme.SecondaryContainer;
+                background.Update(MinimapTheme.SecondaryContainer);
             else if (border.IsPointerOver && !selected)
-                border.BackgroundColor = hover;
+                background.Update(hover);
             else
-                border.BackgroundColor = normal;
+                background.Update(normal);
         }
 
         void SelectSegment(int index)

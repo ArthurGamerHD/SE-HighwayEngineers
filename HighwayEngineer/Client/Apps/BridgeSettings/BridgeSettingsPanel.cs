@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using Acrux.Controls;
+using Acrux.Extensions.SpaceEngineers;
 using Acrux.Styling;
 using HighwayEngineer.Client.Gui;
 using HighwayEngineer.Common.Helpers;
@@ -26,8 +27,7 @@ namespace HighwayEngineer.Client.Apps.BridgeSettings
             _structure.SelectionChanged = item => _viewModel.StructureMaterial = (string)item;
             UseMaterialItems(_pavement);
             _pavement.SelectionChanged = item => _viewModel.PavementMaterial = (string)item;
-            _design.ItemLabel = item => BridgeSettingsViewModel.DesignName((BridgeDesign)item);
-            _design.SelectionChanged = item => _viewModel.Design = (BridgeDesign)item;
+            _design.SelectionChanged = item => _viewModel.DesignOption = (BridgeDesignOption)item;
         }
 
         /// <summary>A material list's options and selection as [thumbnail] name, the name trimmed to fit.</summary>
@@ -41,10 +41,10 @@ namespace HighwayEngineer.Client.Apps.BridgeSettings
         {
             var box = new ComboBox(materials, null, item => selected((string)item))
             {
-                OpenDirection = ComboBoxOpenDirection.Down,
                 MaxDropDownHeight = 320f,
                 PlaceholderText = LocHelper.GetLoc("HighwayEngineer_Settings_MaterialPlaceholder")
             };
+            SpaceEngineersComboBox.SetOpenDirection(box, ComboBoxOpenDirection.Down);
             UseMaterialItems(box);
             return box;
         }

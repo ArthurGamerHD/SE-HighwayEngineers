@@ -5,6 +5,7 @@ using System;
 using System.Collections.Generic;
 using Acrux.Controls;
 using Acrux.Core;
+using Acrux.Extensions.SpaceEngineers;
 using Acrux.Core.Invalidation;
 using Acrux.Core.PropertySystem;
 using Acrux.Layout;
@@ -34,6 +35,7 @@ namespace HighwayEngineer.Client.Gui.UserControls
         readonly Border _outerBorder;
         readonly StackPanel _itemsPanel;
         readonly Button[] _items;
+        readonly BackgroundColorSync _outerColor;
         Vector2 _anchor;
         RectangleF _panelBounds;
 
@@ -44,12 +46,13 @@ namespace HighwayEngineer.Client.Gui.UserControls
 
             _outerBorder = Add(new Border
             {
-                CornerRadius = new Vector4(5f),
-                UseGeneratedTexture = true,
-                BackgroundColorProvider = () => MinimapTheme.AccentContainer,
-                ShadowColor = MinimapTheme.Shadow,
-                ShadowOffset = new Vector2(3f)
+                CornerRadius = new Vector4(5f)
             });
+            SpaceEngineersBorder.SetUseGeneratedTexture(_outerBorder, true);
+            SpaceEngineersBorder.SetShadowColor(_outerBorder, MinimapTheme.Shadow);
+            SpaceEngineersBorder.SetShadowOffset(_outerBorder, new Vector2(3f));
+            _outerColor = new BackgroundColorSync(_outerBorder);
+            _outerColor.Update(MinimapTheme.AccentContainer);
             _itemsPanel = new StackPanel
             {
                 Spacing = 0f
@@ -61,17 +64,17 @@ namespace HighwayEngineer.Client.Gui.UserControls
                 int itemIndex = i;
                 Button item = new Button
                 {
-                    Text = labels[i],
-                    StyleClass = "context-menu-item",
-                    ShowTopSeparator = i > 0,
+                    Content = labels[i],
                     Height = MenuItemHeight
                 };
-                item.Clicked = () => ActivateItem(itemIndex);
-                item.SecondaryClicked = Close;
+                item.Classes.Add("context-menu-item");
+                SpaceEngineersButton.SetShowTopSeparator(item, i > 0);
+                item.Click += (sender, e) => ActivateItem(itemIndex);
+                SpaceEngineersButton.SetSecondaryClicked(item, Close);
                 _items[i] = _itemsPanel.Add(item);
             }
 
-            Visible = false;
+            IsVisible = false;
         }
 
         public Action<int> ItemClicked { get; set; }
@@ -80,14 +83,14 @@ namespace HighwayEngineer.Client.Gui.UserControls
         {
             if (index < 0 || index >= _items.Length)
                 return;
-            _items[index].Text = text ?? string.Empty;
+            _items[index].Content = text ?? string.Empty;
         }
 
         public void SetItemVisible(int index, bool visible)
         {
             if (index < 0 || index >= _items.Length)
                 return;
-            _items[index].Visible = visible;
+            _items[index].IsVisible = visible;
             UpdateSeparators();
         }
 
@@ -101,20 +104,21 @@ namespace HighwayEngineer.Client.Gui.UserControls
         public void Open(Vector2 anchor)
         {
             _anchor = anchor;
-            Visible = true;
+            _outerColor.Update(MinimapTheme.AccentContainer);
+            IsVisible = true;
             PositionPanel();
             _outerBorder.Arrange(_panelBounds);
         }
 
         public void Close()
         {
-            Visible = false;
+            IsVisible = false;
         }
 
         protected override void ArrangeChildren(RectangleF bounds)
         {
             PositionPanel();
-            if (Visible)
+            if (IsVisible)
                 _outerBorder.Arrange(_panelBounds);
         }
 
@@ -145,7 +149,7 @@ namespace HighwayEngineer.Client.Gui.UserControls
             int visibleItems = 0;
             for (int i = 0; i < _items.Length; i++)
             {
-                if (_items[i].Visible)
+                if (_items[i].IsVisible)
                     visibleItems++;
             }
             float height = visibleItems * MenuItemHeight;
@@ -165,9 +169,9 @@ namespace HighwayEngineer.Client.Gui.UserControls
             bool hasVisibleItem = false;
             for (int i = 0; i < _items.Length; i++)
             {
-                _items[i].ShowTopSeparator =
-                    _items[i].Visible && hasVisibleItem;
-                hasVisibleItem |= _items[i].Visible;
+                SpaceEngineersButton.SetShowTopSeparator(
+                    _items[i], _items[i].IsVisible && hasVisibleItem);
+                hasVisibleItem |= _items[i].IsVisible;
             }
         }
     }

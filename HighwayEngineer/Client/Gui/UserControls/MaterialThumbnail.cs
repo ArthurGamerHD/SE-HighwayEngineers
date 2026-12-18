@@ -4,6 +4,7 @@ using System.Collections.Generic;
 using System.IO;
 using Acrux.Controls;
 using Acrux.Core;
+using Acrux.Extensions.SpaceEngineers;
 using Acrux.Layout;
 using Acrux.Rendering;
 using Acrux.ScreenSpace;
@@ -49,10 +50,10 @@ namespace HighwayEngineer.Client.Gui.UserControls
             Add(_image);
             _frame = Add(new Border
             {
-                StyleClass = "material-thumb-frame",
-                BorderThickness = new Vector4(FrameThickness),
-                UseGeneratedTexture = true
+                BorderThickness = new Vector4(FrameThickness)
             });
+            _frame.Classes.Add("material-thumb-frame");
+            SpaceEngineersBorder.SetUseGeneratedTexture(_frame, true);
             ApplySize();
         }
 

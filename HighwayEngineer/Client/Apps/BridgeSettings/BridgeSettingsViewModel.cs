@@ -37,8 +37,11 @@ namespace HighwayEngineer.Client.Apps.BridgeSettings
         public IReadOnlyList<string> Materials { get; private set; }
 
         /// <summary>The bridge styles the style list offers.</summary>
-        [PreviewWith("Auto", "Beam", "Arch")]
-        public IReadOnlyList<BridgeDesign> Designs { get; } = new[] { BridgeDesign.Auto, BridgeDesign.Beam, BridgeDesign.Arch };
+        [PreviewWith(3)]
+        public IReadOnlyList<BridgeDesignOption> Designs { get; } = new[]
+        {
+            new BridgeDesignOption(BridgeDesign.Auto), new BridgeDesignOption(BridgeDesign.Beam), new BridgeDesignOption(BridgeDesign.Arch)
+        };
 
         [PreviewWith("Stone_01")]
         public string StructureMaterial
@@ -86,6 +89,26 @@ namespace HighwayEngineer.Client.Apps.BridgeSettings
                 if (_config.Design == value) return;
                 _config.Design = value;
                 Changed(nameof(Design), value);
+                RaisePropertyChanged<BridgeDesignOption>(nameof(DesignOption));
+            }
+        }
+
+        /// <summary>The style list's selection: the option for <see cref="Design"/>.</summary>
+        public BridgeDesignOption DesignOption
+        {
+            get
+            {
+                for (int i = 0; i < Designs.Count; i++)
+                {
+                    if (Designs[i].Design == Design)
+                        return Designs[i];
+                }
+                return null;
+            }
+            set
+            {
+                if (value != null)
+                    Design = value.Design;
             }
         }
 
@@ -115,5 +138,20 @@ namespace HighwayEngineer.Client.Apps.BridgeSettings
             RaisePropertyChanged<T>(property);
             MinimapLocalConfig.RequestSave();
         }
+    }
+
+    /// <summary>An entry of the bridge style list.</summary>
+    internal sealed class BridgeDesignOption : ObservableObject
+    {
+        public BridgeDesignOption(BridgeDesign design)
+        {
+            Design = design;
+            Name = BridgeSettingsViewModel.DesignName(design);
+        }
+
+        public BridgeDesign Design { get; private set; }
+
+        [PreviewWith("Auto", "Beam", "Arch")]
+        public string Name { get; private set; }
     }
 }

@@ -36,7 +36,7 @@ namespace HighwayEngineer.Client.Gui.UserControls
         protected override void DrawSelf(RenderContext context)
         {
             float side = Math.Min(Bounds.Width, Bounds.Height) * 0.75f;
-            Color color = Enabled ? MinimapTheme.Accent : MinimapTheme.Disabled;
+            Color color = IsEnabled ? MinimapTheme.Accent : MinimapTheme.Disabled;
             context.Texture("HighwayEngineer_Icon_StreetView", new RectangleF(
                 Bounds.Center - new Vector2(side * 0.5f),
                 new Vector2(side)), color, true);

@@ -17,7 +17,7 @@
     <Grid ColumnDefinitions="Auto,Auto" RowDefinitions="Auto,Auto,Auto,Auto">
       <TextBlock Grid.Row="0" Margin="0 0 12 0" Text="{ext:loc HighwayEngineer_Common_BridgeMaterial}" FontSize="0.6" Foreground="#FFFFFFFF" VerticalAlignment="Center"
                  ContextRequested="{Binding ResetStructureMaterial}" />
-      <!-- The item templates, labels and selection callbacks are set in code. -->
+      <!-- The material lists' item templates and the selection callbacks are set in code. -->
       <ComboBox x:Name="_structure" Grid.Column="1" Grid.Row="0" HorizontalAlignment="Left" Margin="0 3"
                 ItemsSource="{Binding Materials}" SelectedItem="{Binding StructureMaterial}" PlaceholderText="{ext:loc HighwayEngineer_Settings_MaterialPlaceholder}" MaxDropDownHeight="320"
                 ContextRequested="{Binding ResetStructureMaterial}" />
@@ -36,8 +36,14 @@
       <TextBlock Grid.Row="3" Margin="0 0 12 0" Text="{ext:loc HighwayEngineer_BridgeSettings_Style}" FontSize="0.6" Foreground="#FFFFFFFF" VerticalAlignment="Center"
                  ContextRequested="{Binding ResetDesign}" />
       <ComboBox x:Name="_design" Grid.Column="1" Grid.Row="3" HorizontalAlignment="Left" Margin="0 3"
-                ItemsSource="{Binding Designs}" SelectedItem="{Binding Design}" MaxDropDownHeight="320"
-                ContextRequested="{Binding ResetDesign}" />
+                ItemsSource="{Binding Designs}" SelectedItem="{Binding DesignOption}" MaxDropDownHeight="320"
+                ContextRequested="{Binding ResetDesign}">
+        <ComboBox.ItemTemplate>
+          <DataTemplate x:DataType="local:BridgeDesignOption">
+            <TextBlock Text="{Binding Name}" FontSize="0.68" Foreground="#FFFFFFFF" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+          </DataTemplate>
+        </ComboBox.ItemTemplate>
+      </ComboBox>
     </Grid>
   </Border>
 </UserControl>
